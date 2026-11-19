@@ -1,0 +1,204 @@
+{
+  "formatVersion": 1,
+  "id": "case-002",
+  "title": "Der manipulierte Stundenplan",
+  "difficulty": 2,
+  "focus": ["JOIN", "LEFT JOIN"],
+  "requires": ["case-001"],
+
+  "briefing": "Donnerstag, 15. Oktober, 08:00 Uhr: Frau Professor Koller steht mit den Angaben für die Mathematik-Schularbeit der 3AHIT in Raum R 2.14 – doch nur vier Schüler sind gekommen. Im digitalen Stundenplan steht seit der Nacht: verschoben auf Dienstag, 20. Oktober.\n\nFrau Koller schwört, dass sie den Termin nicht geändert hat.\n\nDas Stundenplansystem protokolliert jede Änderung und jede Anmeldung samt IP-Adresse. Dazu gibt es die Liste der Schulrechner, das Zutrittssystem und die Aussagen der Beteiligten.",
+  "goal": "Finde heraus, wer die Mathematik-Schularbeit der 3AHIT verschoben hat.",
+
+  "missions": [
+    {
+      "id": "m1",
+      "title": "Welche Änderungen gab es an der Mathematik-Schularbeit der 3AHIT?",
+      "output": "Zeitpunkt, geändertes Feld, alter und neuer Wert (changed_at, field, old_value, new_value) – alle Änderungen an dieser Schularbeit",
+      "learningGoals": ["JOIN", "WHERE"],
+      "expectedResult": {
+        "columns": ["changed_at", "field", "old_value", "new_value"],
+        "rows": [
+          ["2026-10-01 09:12:00", "raum", "R 2.12", "R 2.14"],
+          ["2026-10-14 22:47:00", "termin", "Do 15.10. 08:00", "Di 20.10. 08:00"]
+        ],
+        "orderMatters": false
+      },
+      "hints": [
+        { "level": 1, "text": "Jede Änderung am Stundenplan wird protokolliert – aber steht dort auch, um welche Stunde es geht?" },
+        { "level": 2, "text": "Die Tabelle schedule_changes verweist mit lesson_id auf lessons. Dort stehen Klasse, Fach und lesson_type der Stunde." },
+        { "level": 3, "text": "Verbinde schedule_changes und lessons mit einem JOIN und filtere auf Klasse, Fach und Art der Stunde (Schularbeit)." },
+        { "level": 4, "text": "SELECT c.changed_at, c.field, c.old_value, c.new_value FROM schedule_changes c JOIN lessons l ON ... WHERE l.class_name = ... AND l.subject = ... AND l.lesson_type = ...;" }
+      ],
+      "solution": "SELECT c.changed_at, c.field, c.old_value, c.new_value FROM schedule_changes c JOIN lessons l ON l.id = c.lesson_id WHERE l.class_name = '3AHIT' AND l.subject = 'Mathematik' AND l.lesson_type = 'Schularbeit'",
+      "testQueries": {
+        "correct": [
+          "SELECT c.*, l.subject FROM schedule_changes c, lessons l WHERE c.lesson_id = l.id AND l.lesson_type = 'Schularbeit' AND l.subject = 'Mathematik' AND l.class_name = '3AHIT'",
+          "SELECT changed_at, field, old_value, new_value FROM schedule_changes WHERE lesson_id IN (SELECT id FROM lessons WHERE class_name = '3AHIT' AND subject = 'Mathematik' AND lesson_type = 'Schularbeit') ORDER BY changed_at"
+        ],
+        "wrong": [
+          "SELECT c.changed_at, c.field, c.old_value, c.new_value FROM schedule_changes c JOIN lessons l ON l.id = c.lesson_id WHERE l.class_name = '3AHIT' AND l.lesson_type = 'Schularbeit'"
+        ]
+      },
+      "evidenceOnSuccess": "e1"
+    },
+    {
+      "id": "m2",
+      "title": "Mit welchem Benutzerkonto wurde der Termin verschoben – und wem gehört es?",
+      "output": "Benutzername, Vor- und Nachname (username, first_name, last_name) – nur die Terminänderung der Schularbeit",
+      "learningGoals": ["JOIN über mehrere Tabellen"],
+      "expectedResult": {
+        "columns": ["username", "first_name", "last_name"],
+        "rows": [["akoller", "Andrea", "Koller"]],
+        "orderMatters": false
+      },
+      "hints": [
+        { "level": 1, "text": "Wer etwas ändert, hinterlässt sein Konto im Protokoll. Aber ein Konto ist noch kein Name." },
+        { "level": 2, "text": "schedule_changes.changed_by verweist auf user_accounts, und user_accounts.person_id auf persons." },
+        { "level": 3, "text": "Du brauchst eine Kette von JOINs: schedule_changes → user_accounts → persons. Filtere auf die Terminänderung (field = 'termin') der Schularbeit – oder auf den Zeitpunkt aus Mission 1." },
+        { "level": 4, "text": "SELECT a.username, p.first_name, p.last_name FROM schedule_changes c JOIN user_accounts a ON ... JOIN persons p ON ... WHERE c.changed_at = ...;" }
+      ],
+      "solution": "SELECT a.username, p.first_name, p.last_name FROM schedule_changes c JOIN lessons l ON l.id = c.lesson_id JOIN user_accounts a ON a.id = c.changed_by JOIN persons p ON p.id = a.person_id WHERE l.class_name = '3AHIT' AND l.subject = 'Mathematik' AND l.lesson_type = 'Schularbeit' AND c.field = 'termin'",
+      "testQueries": {
+        "correct": [
+          "SELECT a.username, p.first_name, p.last_name FROM schedule_changes c JOIN user_accounts a ON a.id = c.changed_by JOIN persons p ON p.id = a.person_id WHERE c.changed_at = '2026-10-14 22:47'",
+          "SELECT p.last_name, a.username, p.first_name, c.changed_at FROM persons p JOIN user_accounts a ON a.person_id = p.id JOIN schedule_changes c ON c.changed_by = a.id WHERE c.lesson_id = 100 AND c.field = 'termin'"
+        ],
+        "wrong": [
+          "SELECT a.username, p.first_name, p.last_name FROM schedule_changes c JOIN lessons l ON l.id = c.lesson_id JOIN user_accounts a ON a.id = c.changed_by JOIN persons p ON p.id = a.person_id WHERE l.class_name = '3AHIT' AND l.subject = 'Mathematik' AND l.lesson_type = 'Schularbeit'"
+        ]
+      },
+      "evidenceOnSuccess": "e2"
+    },
+    {
+      "id": "m3",
+      "title": "Von welchen Adressen wurde das Konto akoller angemeldet, die zu keinem Schulrechner gehören?",
+      "output": "Zeitpunkt und IP-Adresse der Anmeldung (login_time, ip_address) – nur Anmeldungen des Kontos akoller, die nicht von einem Schulrechner kamen",
+      "learningGoals": ["LEFT JOIN", "IS NULL"],
+      "expectedResult": {
+        "columns": ["login_time", "ip_address"],
+        "rows": [
+          ["2026-10-11 19:05:00", "91.141.5.88"],
+          ["2026-10-14 22:41:00", "84.115.23.7"]
+        ],
+        "orderMatters": false
+      },
+      "hints": [
+        { "level": 1, "text": "Jede Anmeldung kommt von einer IP-Adresse. Welche Adressen kennt die Schule?" },
+        { "level": 2, "text": "Die Schulrechner stehen mit ihrer IP-Adresse in workstations. Gesucht sind Anmeldungen, zu denen es dort keinen Rechner gibt." },
+        { "level": 3, "text": "Ein normaler JOIN wirft Anmeldungen ohne passenden Rechner weg. Ein LEFT JOIN behält sie – bei ihnen sind die Spalten von workstations NULL." },
+        { "level": 4, "text": "SELECT l.login_time, l.ip_address FROM logins l JOIN user_accounts a ON ... LEFT JOIN workstations w ON ... WHERE a.username = 'akoller' AND w.id IS NULL;" }
+      ],
+      "solution": "SELECT l.login_time, l.ip_address FROM logins l JOIN user_accounts a ON a.id = l.account_id LEFT JOIN workstations w ON w.ip_address = l.ip_address WHERE a.username = 'akoller' AND w.id IS NULL",
+      "testQueries": {
+        "correct": [
+          "SELECT login_time, ip_address FROM logins WHERE account_id = (SELECT id FROM user_accounts WHERE username = 'akoller') AND ip_address NOT IN (SELECT ip_address FROM workstations)",
+          "SELECT l.ip_address, l.login_time, w.name FROM user_accounts a JOIN logins l ON l.account_id = a.id LEFT JOIN workstations w ON l.ip_address = w.ip_address WHERE a.username = 'akoller' AND w.name IS NULL ORDER BY l.login_time"
+        ],
+        "wrong": [
+          "SELECT l.login_time, l.ip_address FROM logins l JOIN user_accounts a ON a.id = l.account_id JOIN workstations w ON w.ip_address = l.ip_address WHERE a.username = 'akoller'"
+        ]
+      },
+      "evidenceOnSuccess": "e3"
+    },
+    {
+      "id": "m4",
+      "title": "Welche anderen Konten haben sich von 84.115.23.7 angemeldet – und wann?",
+      "output": "Benutzername, Vor- und Nachname und Zeitpunkt (username, first_name, last_name, login_time) – alle Anmeldungen von 84.115.23.7 außer denen des Kontos akoller",
+      "learningGoals": ["JOIN", "mehrere Bedingungen"],
+      "expectedResult": {
+        "columns": ["username", "first_name", "last_name", "login_time"],
+        "rows": [
+          ["jberger", "Jakob", "Berger", "2026-10-11 17:02:00"],
+          ["lberger", "Lukas", "Berger", "2026-10-12 18:20:00"],
+          ["lberger", "Lukas", "Berger", "2026-10-14 22:31:00"]
+        ],
+        "orderMatters": false
+      },
+      "hints": [
+        { "level": 1, "text": "Eine IP-Adresse von zu Hause teilen sich oft alle Geräte eines Haushalts." },
+        { "level": 2, "text": "Suche in logins alle Anmeldungen von 84.115.23.7. Wem die Konten gehören, verraten user_accounts und persons." },
+        { "level": 3, "text": "Verbinde logins, user_accounts und persons und verknüpfe zwei Bedingungen mit AND: die IP-Adresse und ein Benutzername, der nicht akoller ist (<>)." },
+        { "level": 4, "text": "SELECT a.username, p.first_name, p.last_name, l.login_time FROM logins l JOIN user_accounts a ON ... JOIN persons p ON ... WHERE l.ip_address = ... AND a.username <> ...;" }
+      ],
+      "solution": "SELECT a.username, p.first_name, p.last_name, l.login_time FROM logins l JOIN user_accounts a ON a.id = l.account_id JOIN persons p ON p.id = a.person_id WHERE l.ip_address = '84.115.23.7' AND a.username <> 'akoller'",
+      "testQueries": {
+        "correct": [
+          "SELECT a2.username, p.first_name, p.last_name, l2.login_time FROM logins l1 JOIN user_accounts a1 ON a1.id = l1.account_id JOIN logins l2 ON l2.ip_address = l1.ip_address AND l2.account_id <> l1.account_id JOIN user_accounts a2 ON a2.id = l2.account_id JOIN persons p ON p.id = a2.person_id WHERE a1.username = 'akoller' AND l1.login_time = '2026-10-14 22:41'",
+          "SELECT p.*, a.username, l.login_time, l.ip_address FROM persons p JOIN user_accounts a ON a.person_id = p.id JOIN logins l ON l.account_id = a.id WHERE l.ip_address LIKE '84.115.23.7' AND p.last_name <> 'Koller' ORDER BY l.login_time"
+        ],
+        "wrong": [
+          "SELECT a.username, p.first_name, p.last_name, l.login_time FROM logins l JOIN user_accounts a ON a.id = l.account_id JOIN persons p ON p.id = a.person_id WHERE l.ip_address = '84.115.23.7'"
+        ]
+      },
+      "evidenceOnSuccess": "e4"
+    },
+    {
+      "id": "m5",
+      "title": "Welche Schülerinnen und Schüler waren von Montag bis Mittwoch im Lehrerzimmer?",
+      "output": "Vor- und Nachname und Zeitpunkt (first_name, last_name, access_time) – nur Schülerinnen und Schüler, Montag, 12. bis Mittwoch, 14. Oktober",
+      "learningGoals": ["JOIN", "mehrere Bedingungen"],
+      "expectedResult": {
+        "columns": ["first_name", "last_name", "access_time"],
+        "rows": [
+          ["Lukas", "Berger", "2026-10-12 10:05:00"],
+          ["Sarah", "Novak", "2026-10-13 11:50:00"],
+          ["Emma", "Steiner", "2026-10-14 09:30:00"]
+        ],
+        "orderMatters": false
+      },
+      "hints": [
+        { "level": 1, "text": "Wer das Konto akoller benutzt hat, musste irgendwie an die Zugangsdaten kommen. Wo könnten die zu finden sein?" },
+        { "level": 2, "text": "Das Zutrittssystem (access_logs) hält fest, wer welchen Raum betreten hat. Der Raum steht in rooms, die Person in persons." },
+        { "level": 3, "text": "Verbinde access_logs, persons und rooms. Du brauchst drei Bedingungen: Raum Lehrerzimmer, role = 'student' und den Zeitraum Montag bis Mittwoch." },
+        { "level": 4, "text": "SELECT p.first_name, p.last_name, a.access_time FROM access_logs a JOIN persons p ON ... JOIN rooms r ON ... WHERE r.name = ... AND p.role = ... AND a.access_time >= ... AND a.access_time < ...;" }
+      ],
+      "solution": "SELECT p.first_name, p.last_name, a.access_time FROM access_logs a JOIN persons p ON p.id = a.person_id JOIN rooms r ON r.id = a.room_id WHERE r.name = 'Lehrerzimmer' AND p.role = 'student' AND a.access_time >= '2026-10-12' AND a.access_time < '2026-10-15'",
+      "testQueries": {
+        "correct": [
+          "SELECT p.first_name, p.last_name, a.access_time, p.class_name FROM persons p JOIN access_logs a ON a.person_id = p.id WHERE a.room_id = 1 AND p.class_name IS NOT NULL AND a.access_time BETWEEN '2026-10-12 00:00' AND '2026-10-14 23:59:59' ORDER BY a.access_time",
+          "SELECT p.first_name, p.last_name, a.access_time FROM access_logs a, persons p, rooms r WHERE a.person_id = p.id AND a.room_id = r.id AND r.name LIKE 'Lehrer%' AND p.role = 'student' AND a.access_time::date <= '2026-10-14'"
+        ],
+        "wrong": [
+          "SELECT p.first_name, p.last_name, a.access_time FROM access_logs a JOIN persons p ON p.id = a.person_id JOIN rooms r ON r.id = a.room_id WHERE r.name = 'Lehrerzimmer' AND p.role = 'student'"
+        ]
+      },
+      "evidenceOnSuccess": "e5"
+    }
+  ],
+
+  "evidence": [
+    {
+      "id": "e1",
+      "title": "Zwei Änderungen",
+      "text": "An der Mathematik-Schularbeit der 3AHIT wurde zweimal etwas geändert: am 1. Oktober der Raum (R 2.12 → R 2.14) und am Mittwoch, 14. Oktober, um 22:47 Uhr der Termin – von Donnerstag auf Dienstag, 20. Oktober."
+    },
+    {
+      "id": "e2",
+      "title": "Das Konto akoller",
+      "text": "Den Termin hat das Konto akoller verschoben. Es gehört Frau Professor Andrea Koller – die am Donnerstag selbst vor dem fast leeren Raum stand."
+    },
+    {
+      "id": "e3",
+      "title": "Anmeldung von außen",
+      "text": "Das Konto akoller wurde nur zweimal von außerhalb der Schule angemeldet: am Sonntag um 19:05 von 91.141.5.88 und am Mittwoch um 22:41 von 84.115.23.7 – sechs Minuten bevor der Termin verschoben wurde."
+    },
+    {
+      "id": "e4",
+      "title": "Dieselbe IP-Adresse",
+      "text": "Von 84.115.23.7 meldeten sich außer akoller nur die Brüder Berger an: Jakob am Sonntag um 17:02, Lukas am Montag um 18:20 – und am Mittwoch um 22:31, zehn Minuten vor dem Konto akoller."
+    },
+    {
+      "id": "e5",
+      "title": "Besuch im Lehrerzimmer",
+      "text": "Lukas Berger war am Montag um 10:05 im Lehrerzimmer – mitten in der Mathestunde von Frau Koller, an deren Bildschirm ein Zettel mit ihren Zugangsdaten klebt. Sarah Novak und Emma Steiner waren nur kurz da, beide mit Grund."
+    }
+  ],
+
+  "conclusion": {
+    "question": "Wer hat die Mathematik-Schularbeit der 3AHIT verschoben?",
+    "options": ["Andrea Koller", "Lukas Berger", "Jakob Berger", "Sarah Novak"],
+    "correct": "Lukas Berger",
+    "requiredEvidence": ["e3", "e4", "e5"],
+    "maxEvidence": 4
+  }
+}
