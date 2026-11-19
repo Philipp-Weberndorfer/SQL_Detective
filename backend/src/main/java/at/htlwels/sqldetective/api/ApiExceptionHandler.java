@@ -2,6 +2,8 @@ package at.htlwels.sqldetective.api;
 
 import at.htlwels.sqldetective.auth.DuplicateUserException;
 import at.htlwels.sqldetective.cases.CaseNotFoundException;
+import at.htlwels.sqldetective.detective.ChatLimitException;
+import at.htlwels.sqldetective.detective.KiUnavailableException;
 import at.htlwels.sqldetective.game.RuleException;
 import at.htlwels.sqldetective.game.TableNotFoundException;
 import at.htlwels.sqldetective.query.InvalidQueryException;
@@ -57,6 +59,19 @@ public class ApiExceptionHandler {
     @ExceptionHandler(RuleException.class)
     public ResponseEntity<ApiError> onRule(RuleException e) {
         return error(HttpStatus.CONFLICT, e.getMessage(), "RULE");
+    }
+
+    // -------------------------------------------------------- KI-Detektiv
+
+    /** Das Spiel bleibt bedienbar - nur der Detektiv antwortet gerade nicht. */
+    @ExceptionHandler(KiUnavailableException.class)
+    public ResponseEntity<ApiError> onKiUnavailable(KiUnavailableException e) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), "KI_UNAVAILABLE");
+    }
+
+    @ExceptionHandler(ChatLimitException.class)
+    public ResponseEntity<ApiError> onChatLimit(ChatLimitException e) {
+        return error(HttpStatus.TOO_MANY_REQUESTS, e.getMessage(), "LIMIT");
     }
 
     // --------------------------------------------------------------- Login

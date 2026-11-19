@@ -135,6 +135,26 @@ export interface HintState {
   revealedSolution: string | null;
 }
 
+/** Eine Nachricht im Chat mit dem KI-Detektiv. */
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  createdAt: string;
+}
+
+/** Chatverlauf im Fall, Tageslimit und ob der Detektiv erreichbar ist. */
+export interface ChatView {
+  messages: ChatMessage[];
+  dailyLimit: number;
+  remainingToday: number;
+  available: boolean;
+}
+
+export interface ChatReply {
+  reply: ChatMessage;
+  remainingToday: number;
+}
+
 /** Fehler mit der lesbaren Meldung aus dem Backend (ApiError). */
 export class ApiError extends Error {
   constructor(
@@ -213,4 +233,7 @@ export const api = {
   requestHint: (caseId: string) => request<HintView>('POST', `/api/cases/${caseId}/hints`),
   revealSolution: (caseId: string) =>
     request<HintState>('POST', `/api/cases/${caseId}/hints/solution`, { confirmed: true }),
+  chat: (caseId: string) => request<ChatView>('GET', `/api/cases/${caseId}/chat`),
+  sendChat: (caseId: string, message: string) =>
+    request<ChatReply>('POST', `/api/cases/${caseId}/chat`, { message }),
 };

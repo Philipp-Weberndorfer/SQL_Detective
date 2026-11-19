@@ -27,6 +27,8 @@ vi.mock('./api', async (importOriginal) => {
       hints: vi.fn(),
       requestHint: vi.fn(),
       revealSolution: vi.fn(),
+      chat: vi.fn(),
+      sendChat: vi.fn(),
     },
   };
 });
@@ -98,6 +100,7 @@ beforeEach(() => {
     total: 1,
   });
   mocked.hints.mockResolvedValue(noHints);
+  mocked.chat.mockResolvedValue({ messages: [], dailyLimit: 50, remainingToday: 50, available: true });
 });
 
 describe('Anmeldung', () => {
@@ -279,7 +282,7 @@ describe('Database Explorer', () => {
     expect(await screen.findByRole('region', { name: 'Aufbau von persons' })).toBeInTheDocument();
     expect(mocked.table).toHaveBeenLastCalledWith('case-001', 'persons');
     // der Editor ist noch da, der SQL-Text bleibt erhalten
-    expect(screen.getByRole('textbox')).toHaveTextContent('SELECT * FROM persons;');
+    expect(within(screen.getByLabelText('SQL-Editor')).getByRole('textbox')).toHaveTextContent('SELECT * FROM persons;');
   });
 });
 
@@ -615,7 +618,7 @@ describe('SQL-Editor', () => {
     mocked.runQuery.mockResolvedValue(result);
     renderAt('/faelle/case-001');
 
-    const editor = await screen.findByRole('textbox');
+    const editor = within(await screen.findByLabelText('SQL-Editor')).getByRole('textbox');
     await userEvent.click(editor);
     await userEvent.keyboard('{Control>}{Enter}{/Control}');
 
@@ -712,5 +715,92 @@ describe('Hinweisstufen', () => {
     await screen.findByRole('region', { name: 'Hinweise' });
     await userEvent.click(screen.getByRole('button', { name: 'Ausführen' }));
     await waitFor(() => expect(mocked.hints).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('KI-Detektiv', () => {
+  beforeEach(() => {
+    mocked.me.mockResolvedValue(user);
+  });
+
+  it('zeigt den bisherigen Verlauf des Falls', async () => {
+    mocked.chat.mockResolvedValue({
+      messages: [
+        { role: 'user', content: 'Wo fange ich an?', createdAt: '2026-11-19T10:00:00' },
+        { role: 'assistant', content: 'Welche Tabelle kennt die Geräte?', createdAt: '2026-11-19T10:00:05' },
+      ],
+      dailyLimit: 50,
+      remainingToday: 49,
+      available: true,
+    });
+    renderAt('/faelle/case-001');
+
+    const chat = await screen.findByRole('region', { name: 'KI-Detektiv' });
+    expect(await within(chat).findByText('Welche Tabelle kennt die Geräte?')).toBeInTheDocument();
+    expect(within(chat).getByText('Wo fange ich an?')).toBeInTheDocument();
+    expect(chat).toHaveTextContent('Noch 49 von 50 Nachrichten heute');
+    expect(mocked.chat).toHaveBeenCalledWith('case-001');
+  });
+
+  it('schickt eine Nachricht, zeigt währenddessen einen Ladezustand und dann die Antwort', async () => {
+    let answer: (value: Awaited<ReturnType<typeof api.sendChat>>) => void = () => {};
+    mocked.sendChat.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    renderAt('/faelle/case-001');
+
+    const chat = await screen.findByRole('region', { name: 'KI-Detektiv' });
+    await userEvent.type(await within(chat).findByLabelText('Nachricht an den KI-Detektiv'), 'Was ist ein JOIN?');
+    await userEvent.click(within(chat).getByRole('button', { name: 'Senden' }));
+
+    expect(mocked.sendChat).toHaveBeenCalledWith('case-001', 'Was ist ein JOIN?');
+    expect(within(chat).getByRole('status', { name: 'Der Detektiv denkt nach' })).toBeInTheDocument();
+    expect(within(chat).getByText('Was ist ein JOIN?')).toBeInTheDocument();
+
+    answer({
+      reply: { role: 'assistant', content: 'Ein JOIN verbindet zwei Tabellen.', createdAt: '2026-11-19T10:00:05' },
+      remainingToday: 49,
+    });
+    expect(await within(chat).findByText('Ein JOIN verbindet zwei Tabellen.')).toBeInTheDocument();
+    expect(within(chat).queryByRole('status', { name: 'Der Detektiv denkt nach' })).not.toBeInTheDocument();
+    expect(chat).toHaveTextContent('Noch 49 von 50 Nachrichten heute');
+  });
+
+  it('schickt per Knopf „Ich komme nicht weiter“', async () => {
+    mocked.sendChat.mockResolvedValue({
+      reply: { role: 'assistant', content: 'Wer war nach 16:30 noch da?', createdAt: '2026-11-19T10:00:05' },
+      remainingToday: 49,
+    });
+    renderAt('/faelle/case-001');
+
+    const chat = await screen.findByRole('region', { name: 'KI-Detektiv' });
+    await userEvent.click(await within(chat).findByRole('button', { name: 'Ich komme nicht weiter' }));
+
+    expect(mocked.sendChat).toHaveBeenCalledWith('case-001', 'Ich komme nicht weiter.');
+    expect(await within(chat).findByText('Wer war nach 16:30 noch da?')).toBeInTheDocument();
+  });
+
+  it('zeigt bei Ausfall eine klare Meldung, behält den Text und das Spiel bleibt bedienbar', async () => {
+    mocked.sendChat.mockRejectedValue(new ApiError('Der KI-Detektiv ist gerade nicht erreichbar.', 'KI_UNAVAILABLE', 503));
+    mocked.runQuery.mockResolvedValue({ columns: ['x'], rows: [['1']], rowCount: 1, truncated: false, durationMs: 1 });
+    renderAt('/faelle/case-001');
+
+    const chat = await screen.findByRole('region', { name: 'KI-Detektiv' });
+    const input = await within(chat).findByLabelText('Nachricht an den KI-Detektiv');
+    await userEvent.type(input, 'Hallo?');
+    await userEvent.click(within(chat).getByRole('button', { name: 'Senden' }));
+
+    expect(await within(chat).findByRole('alert')).toHaveTextContent('Der KI-Detektiv ist gerade nicht erreichbar.');
+    expect(input).toHaveValue('Hallo?');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ausführen' }));
+    await waitFor(() => expect(mocked.runQuery).toHaveBeenCalled());
+  });
+
+  it('meldet, wenn der Detektiv nicht eingerichtet ist, und bietet kein Eingabefeld an', async () => {
+    mocked.chat.mockResolvedValue({ messages: [], dailyLimit: 50, remainingToday: 50, available: false });
+    renderAt('/faelle/case-001');
+
+    const chat = await screen.findByRole('region', { name: 'KI-Detektiv' });
+    expect(await within(chat).findByText(/gerade nicht erreichbar/)).toBeInTheDocument();
+    expect(within(chat).queryByLabelText('Nachricht an den KI-Detektiv')).not.toBeInTheDocument();
   });
 });

@@ -4,6 +4,7 @@ import { ApiError, api, type CaseDetail, type MissionOutcome, type QueryResult }
 import { useAuth } from '../../auth';
 import ResultTable from '../ResultTable';
 import SqlEditor from '../SqlEditor';
+import ChatPanel from './ChatPanel';
 import ConclusionPanel from './ConclusionPanel';
 import EvidenceBoard from './EvidenceBoard';
 import EvidenceOffer from './EvidenceOffer';
@@ -172,6 +173,7 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
 
         <aside className="workspace-side">
           <InvestigationPanel goal={detail.goal} missions={detail.missions} />
+          <ChatPanel caseId={detail.id} />
           <EvidenceBoard
             caseId={detail.id}
             version={boardVersion}

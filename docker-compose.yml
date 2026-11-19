@@ -75,6 +75,12 @@ services:
       MCP_DB_USER: ${MCP_DB_USER:-mcp_readonly}
       MCP_DB_PASSWORD: ${MCP_DB_PASSWORD:-mcp_dev}
       CASES_DIR: /app/cases
+      # KI-Detektiv (AE-06, AE-07): ohne GEMINI_API_KEY laeuft alles ausser dem Chat
+      MCP_URL: http://mcp-server:8090/mcp
+      MCP_SHARED_SECRET: ${MCP_SHARED_SECRET:-dev-mcp-secret}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      CHAT_DAILY_LIMIT: ${CHAT_DAILY_LIMIT:-50}
       QUERY_TIMEOUT_MS: ${QUERY_TIMEOUT_MS}
       QUERY_MAX_ROWS: ${QUERY_MAX_ROWS}
     volumes:

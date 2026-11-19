@@ -40,6 +40,10 @@ docker compose up
 Alle Werte (Ports, Passwörter, Zeitlimit, Zeilenlimit) stehen in `.env`, Vorlage ist `.env.example`.
 Der erste Start dauert einige Minuten, weil Maven- und npm-Abhängigkeiten geladen werden.
 
+**KI-Detektiv einrichten.** Den eigenen Gemini-API-Schlüssel in `.env` bei `GEMINI_API_KEY` eintragen und
+`docker compose up` neu starten. Ohne Schlüssel läuft alles außer dem Chat. Das kostenlose Gemini-Kontingent ist
+laut den Nutzungsbedingungen nur für das Team zum Entwickeln und Testen gedacht (AE-06).
+
 **Frontend ohne Docker entwickeln.** Datenbanken und Backend per `docker compose up app-db game-db backend`
 starten, dann `cd frontend && npm install && npm run dev`. Vite leitet `/api` an `localhost:8080` weiter.
 
@@ -101,6 +105,8 @@ Vollständig und ausprobierbar unter http://localhost:8080/swagger-ui.html.
 | GET | `/api/cases/{id}/hints` | ja | Hinweise zur offenen Mission und was als Nächstes möglich ist |
 | POST | `/api/cases/{id}/hints` | ja | nächste Hinweisstufe anfordern (409 `RULE`, wenn alle erhalten) |
 | POST | `/api/cases/{id}/hints/solution` | ja | Komplettlösung nach allen Stufen und drei Fehlversuchen, Body `{"confirmed": true}` |
+| GET | `/api/cases/{id}/chat` | ja | Chatverlauf mit dem KI-Detektiv, Tageslimit und ob er erreichbar ist |
+| POST | `/api/cases/{id}/chat` | ja | Nachricht an den KI-Detektiv, Body `{"message"}` (429 `LIMIT`, 503 `KI_UNAVAILABLE`) |
 
 Der MCP-Server hat keine öffentliche API. Er ist nur im Compose-Netz für das Backend erreichbar, seine Tools
 stehen in [`docs/architektur/mcp-tools.md`](docs/architektur/mcp-tools.md).

@@ -66,7 +66,9 @@ class CaseSecretsTest extends ApiTestBase {
                 get("/api/cases/" + c.id() + "/hints"),
                 post("/api/cases/" + c.id() + "/hints").with(csrf()),
                 post("/api/cases/" + c.id() + "/hints/solution").with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"confirmed\": true}")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"confirmed\": true}"),
+                // Chat: Verlauf eines frischen Spielers
+                get("/api/cases/" + c.id() + "/chat")
         );
     }
 

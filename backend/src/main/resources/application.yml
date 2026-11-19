@@ -49,6 +49,17 @@ sqldetective:
     db-username: ${MCP_DB_USER:mcp_readonly}
     db-password: ${MCP_DB_PASSWORD:mcp_dev}
 
+  # KI-Detektiv (AE-06, AE-07). Ohne GEMINI_API_KEY laeuft das Spiel normal,
+  # nur der Chat meldet "nicht erreichbar".
+  detective:
+    daily-limit: ${CHAT_DAILY_LIMIT:50}
+    mcp-url: ${MCP_URL:http://localhost:8090/mcp}
+    mcp-secret: ${MCP_SHARED_SECRET:dev-mcp-secret}
+    gemini:
+      api-key: ${GEMINI_API_KEY:}
+      model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+      base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
+
   # Grenzen fuer Spielerabfragen (F34, F35, F113, F114)
   query:
     timeout-ms: ${QUERY_TIMEOUT_MS:5000}
