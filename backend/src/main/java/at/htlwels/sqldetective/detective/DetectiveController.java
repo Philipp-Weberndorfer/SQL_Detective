@@ -46,6 +46,9 @@ public class DetectiveController {
     public record ChatReply(ChatMessage reply, int remainingToday) {
     }
 
+    public record ErrorExplanation(ChatMessage reply, int remainingToday, String errorCategory) {
+    }
+
     private final CaseRegistry cases;
     private final DetectiveService detective;
     private final AuthService users;
@@ -73,6 +76,18 @@ public class DetectiveController {
     public ChatReply send(@PathVariable String caseId, @Valid @RequestBody ChatRequest request, Authentication auth) {
         Answer answer = detective.send(userId(auth), cases.get(caseId), request.message());
         return new ChatReply(ChatMessage.of(answer.reply()), answer.remainingToday());
+    }
+
+    @PostMapping("/explain-error")
+    @Operation(summary = "AI SQL Error Coach: die letzte fehlgeschlagene Abfrage im Fall erklaeren lassen",
+            description = "Beschreibt, was falsch ist, ohne eine korrigierte Abfrage zu liefern. Zaehlt zum "
+                    + "Tageslimit und erscheint im Chatverlauf.")
+    @ApiResponse(responseCode = "409", description = "Die letzte Abfrage hatte keinen Fehler (RULE)")
+    @ApiResponse(responseCode = "429", description = "Tageslimit erreicht (LIMIT)")
+    @ApiResponse(responseCode = "503", description = "KI-Dienst nicht erreichbar oder nicht eingerichtet (KI_UNAVAILABLE)")
+    public ErrorExplanation explainError(@PathVariable String caseId, Authentication auth) {
+        DetectiveService.Explanation e = detective.explainLastError(userId(auth), cases.get(caseId));
+        return new ErrorExplanation(ChatMessage.of(e.reply()), e.remainingToday(), e.errorCategory());
     }
 
     private long userId(Authentication auth) {

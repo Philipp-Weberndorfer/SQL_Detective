@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Protokoll aller Spielerabfragen in der Anwendungsdatenbank (SCRUM-80, F120-F122).
@@ -46,17 +47,33 @@ public class QueryLogRepository {
         insert(userId, caseId, missionId, sql, false, type, message, sqlState, durationMs, null, null);
     }
 
+    /** Die letzte Abfrage eines Spielers in einem Fall - fuer den AI SQL Error Coach. */
+    public record LoggedQuery(String sql, boolean success, String errorType, String errorMessage,
+                              String errorCategory) {
+    }
+
+    public Optional<LoggedQuery> latest(long userId, String caseId) {
+        return jdbc.query("""
+                SELECT sql_text, success, error_type, error_message, error_category FROM query_log
+                WHERE user_id = ? AND case_id = ?
+                ORDER BY id DESC LIMIT 1
+                """, (rs, i) -> new LoggedQuery(rs.getString(1), rs.getBoolean(2), rs.getString(3),
+                rs.getString(4), rs.getString(5)), userId, caseId).stream().findFirst();
+    }
+
     private void insert(long userId, String caseId, String missionId, String sql, boolean success,
                         ErrorType type, String message, String sqlState, long durationMs,
                         Integer rowCount, List<String> columns) {
         try {
             jdbc.update("""
                     INSERT INTO query_log (user_id, case_id, mission_id, sql_text, success, error_type,
-                                           error_message, sql_state, duration_ms, row_count, result_columns)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
+                                           error_message, sql_state, error_category, duration_ms, row_count,
+                                           result_columns)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
                     """,
                     userId, caseId, missionId, sql, success, type == null ? null : type.name(),
-                    message, sqlState, (int) Math.min(durationMs, Integer.MAX_VALUE), rowCount,
+                    message, sqlState, SqlErrorClassifier.classify(type, sqlState, sql),
+                    (int) Math.min(durationMs, Integer.MAX_VALUE), rowCount,
                     columns == null ? null : json.writeValueAsString(columns));
         } catch (JsonProcessingException | RuntimeException e) {
             log.warn("Abfrage konnte nicht protokolliert werden (Benutzer {}, Fall {}): {}",

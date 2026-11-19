@@ -74,6 +74,7 @@ Endpunkte:
 | GET/POST | `/api/cases/{id}/hints` | Hinweise zur offenen Mission, nächste Stufe anfordern (Stufen aus `case.json`) |
 | POST | `/api/cases/{id}/hints/solution` | Komplettlösung nach allen Stufen und 3 Fehlversuchen, Body `{"confirmed": true}` |
 | GET/POST | `/api/cases/{id}/chat` | Chat mit dem KI-Detektiv, Body `{"message"}` (429 `LIMIT`, 503 `KI_UNAVAILABLE`) |
+| POST | `/api/cases/{id}/chat/explain-error` | AI SQL Error Coach: letzte fehlgeschlagene Abfrage erklären (409, wenn sie keinen Fehler hatte) |
 
 KI-Detektiv (Paket `detective`): `DetectiveService` lädt Verlauf und Tageslimit, `GeminiDetectiveModel` spricht
 die Gemini-API über REST an (AE-06), `HttpMcpClient` ruft die Tools des MCP-Servers für genau den angemeldeten

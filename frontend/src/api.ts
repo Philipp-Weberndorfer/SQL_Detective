@@ -155,6 +155,13 @@ export interface ChatReply {
   remainingToday: number;
 }
 
+/** Erklärung des AI SQL Error Coach zur letzten fehlgeschlagenen Abfrage. */
+export interface ErrorExplanation {
+  reply: ChatMessage;
+  remainingToday: number;
+  errorCategory: string | null;
+}
+
 /** Fehler mit der lesbaren Meldung aus dem Backend (ApiError). */
 export class ApiError extends Error {
   constructor(
@@ -236,4 +243,5 @@ export const api = {
   chat: (caseId: string) => request<ChatView>('GET', `/api/cases/${caseId}/chat`),
   sendChat: (caseId: string, message: string) =>
     request<ChatReply>('POST', `/api/cases/${caseId}/chat`, { message }),
+  explainError: (caseId: string) => request<ErrorExplanation>('POST', `/api/cases/${caseId}/chat/explain-error`),
 };

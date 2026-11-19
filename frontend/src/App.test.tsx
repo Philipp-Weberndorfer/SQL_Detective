@@ -29,6 +29,7 @@ vi.mock('./api', async (importOriginal) => {
       revealSolution: vi.fn(),
       chat: vi.fn(),
       sendChat: vi.fn(),
+      explainError: vi.fn(),
     },
   };
 });
@@ -802,5 +803,57 @@ describe('KI-Detektiv', () => {
     const chat = await screen.findByRole('region', { name: 'KI-Detektiv' });
     expect(await within(chat).findByText(/gerade nicht erreichbar/)).toBeInTheDocument();
     expect(within(chat).queryByLabelText('Nachricht an den KI-Detektiv')).not.toBeInTheDocument();
+  });
+});
+
+describe('AI SQL Error Coach', () => {
+  beforeEach(() => {
+    mocked.me.mockResolvedValue(user);
+    mocked.runQuery.mockRejectedValue(new ApiError('ERROR: syntax error at or near "WHERE"', 'SQL', 400));
+  });
+
+  it('erklärt einen SQL-Fehler auf Knopfdruck, die Meldung bleibt stehen, der Chat lädt neu', async () => {
+    mocked.explainError.mockResolvedValue({
+      reply: {
+        role: 'assistant',
+        content: 'Nach dem JOIN fehlt die Bedingung, wie die beiden Tabellen zusammenhängen. Wo gehört sie hin?',
+        createdAt: '2026-11-19T10:00:00',
+      },
+      remainingToday: 49,
+      errorCategory: 'JOIN_OHNE_ON',
+    });
+    renderAt('/faelle/case-001');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ausführen' }));
+    const alert = await screen.findByRole('alert');
+    await userEvent.click(within(alert).getByRole('button', { name: 'Fehler erklären lassen' }));
+
+    expect(mocked.explainError).toHaveBeenCalledWith('case-001');
+    expect(await within(alert).findByText(/Nach dem JOIN fehlt die Bedingung/)).toBeInTheDocument();
+    expect(alert).toHaveTextContent('syntax error at or near "WHERE"');
+    await waitFor(() => expect(mocked.chat).toHaveBeenCalledTimes(2));
+  });
+
+  it('zeigt ohne KI-Dienst nur einen kurzen Hinweis, die Fehlermeldung bleibt', async () => {
+    mocked.explainError.mockRejectedValue(
+      new ApiError('Der KI-Detektiv ist gerade nicht erreichbar.', 'KI_UNAVAILABLE', 503),
+    );
+    renderAt('/faelle/case-001');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ausführen' }));
+    const alert = await screen.findByRole('alert');
+    await userEvent.click(within(alert).getByRole('button', { name: 'Fehler erklären lassen' }));
+
+    expect(await within(alert).findByText('Der KI-Detektiv ist gerade nicht erreichbar.')).toBeInTheDocument();
+    expect(alert).toHaveTextContent('syntax error at or near "WHERE"');
+  });
+
+  it('bietet bei einem Verbindungsfehler keine Erklärung an', async () => {
+    mocked.runQuery.mockRejectedValue(new ApiError('Der Server ist nicht erreichbar.', 'NETWORK', 0));
+    renderAt('/faelle/case-001');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ausführen' }));
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).queryByRole('button', { name: 'Fehler erklären lassen' })).not.toBeInTheDocument();
   });
 });

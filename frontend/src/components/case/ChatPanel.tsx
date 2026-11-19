@@ -6,6 +6,8 @@ const STUCK = 'Ich komme nicht weiter.';
 
 interface Props {
   caseId: string;
+  /** zählt hoch, wenn anderswo etwas in den Verlauf geschrieben wurde (Error Coach) */
+  refreshKey?: number;
 }
 
 /**
@@ -13,7 +15,7 @@ interface Props {
  * Fällt der Dienst aus, bleibt der Rest des Spiels bedienbar – nur hier
  * erscheint eine Meldung.
  */
-export default function ChatPanel({ caseId }: Props) {
+export default function ChatPanel({ caseId, refreshKey = 0 }: Props) {
   const { sessionExpired } = useAuth();
   const [view, setView] = useState<ChatView | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -43,7 +45,7 @@ export default function ChatPanel({ caseId }: Props) {
     return () => {
       active = false;
     };
-  }, [caseId, sessionExpired]);
+  }, [caseId, sessionExpired, refreshKey]);
 
   // neueste Nachricht sichtbar halten
   useEffect(() => {
