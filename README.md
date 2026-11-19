@@ -68,9 +68,13 @@ docker compose down -v && docker compose up
 ## Tests
 
 ```bash
-mvn test                      # aus der Projektwurzel, testet alle Java-Module
+mvn test                      # aus der Projektwurzel, testet Backend und MCP-Server
 cd frontend && npm test       # Frontend-Tests (Vitest)
+mvn test -Pki-tests           # Verhalten des KI-Detektivs gegen das echte LLM (GEMINI_API_KEY nötig)
 ```
+
+`mvn test` ruft nie einen echten KI-Dienst auf und braucht keinen API-Schlüssel. Die Verhaltenstests
+(`-Pki-tests`) schicken echte Anfragen und werden deshalb gezielt vor dem Review ausgeführt.
 
 Die Backend-Tests starten über Testcontainers eigene PostgreSQL-Container mit den Skripten aus `db/` und laden
 alle Fälle aus `cases/` sowie den Testfall unter `backend/src/test/resources/test-cases/`.

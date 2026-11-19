@@ -23,7 +23,20 @@
         <springdoc.version>2.7.0</springdoc.version>
         <!-- aelter als 1.21.4 funktioniert nicht mit Docker Engine 29+ (API-Version zu alt) -->
         <testcontainers.version>1.21.4</testcontainers.version>
+        <!-- Tests gegen den echten KI-Dienst nur mit -Pki-tests (kosten Anfragen, brauchen GEMINI_API_KEY) -->
+        <surefire.excludedGroups>ki</surefire.excludedGroups>
+        <surefire.groups></surefire.groups>
     </properties>
+
+    <profiles>
+        <profile>
+            <id>ki-tests</id>
+            <properties>
+                <surefire.excludedGroups></surefire.excludedGroups>
+                <surefire.groups>ki</surefire.groups>
+            </properties>
+        </profile>
+    </profiles>
 
     <dependencies>
         <dependency>
@@ -99,6 +112,14 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <excludedGroups>${surefire.excludedGroups}</excludedGroups>
+                    <groups>${surefire.groups}</groups>
+                </configuration>
             </plugin>
         </plugins>
     </build>

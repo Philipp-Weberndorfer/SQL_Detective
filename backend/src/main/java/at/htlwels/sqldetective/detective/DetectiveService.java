@@ -38,14 +38,16 @@ public class DetectiveService {
     private final DetectiveModel model;
     private final DetectiveTools tools;
     private final DetectivePrompt prompt;
+    private final SolutionGuard guard;
     private final int dailyLimit;
 
     public DetectiveService(ChatRepository chats, DetectiveModel model, DetectiveTools tools, DetectivePrompt prompt,
-                            @Value("${sqldetective.detective.daily-limit}") int dailyLimit) {
+                            SolutionGuard guard, @Value("${sqldetective.detective.daily-limit}") int dailyLimit) {
         this.chats = chats;
         this.model = model;
         this.tools = tools;
         this.prompt = prompt;
+        this.guard = guard;
         this.dailyLimit = dailyLimit;
     }
 
@@ -65,7 +67,7 @@ public class DetectiveService {
         List<Turn> history = chats.recent(userId, c.id(), HISTORY).stream()
                 .map(m -> new Turn(m.role(), m.content()))
                 .toList();
-        String reply = model.reply(prompt.system(), history, text, toolsFor(userId, c.id()));
+        String reply = guard.check(model.reply(prompt.system(), history, text, toolsFor(userId, c.id())), c);
 
         // erst nach einer Antwort speichern: ein Ausfall kostet den Spieler keine Nachricht
         chats.add(userId, c.id(), "user", text);

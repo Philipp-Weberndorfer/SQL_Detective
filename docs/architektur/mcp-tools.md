@@ -97,11 +97,27 @@ Parameter: `limit` (1–20, Standard 10). Liefert `queries`, neueste zuerst, mit
 `skills` mit `skill`, `successes`, `attempts` aus `skill_progress`. Bis das Skill Tracking (SCRUM-81) kommt, ist die
 Liste leer.
 
+Dazu kommen zwei Sicherungen außerhalb des MCP-Servers (SCRUM-73):
+
+- **Systemprompt** (`backend/src/main/resources/detective/system-prompt.md`): Denkanstöße statt fertiger
+  Abfragen, höchstens eine Hinweisstufe weiter als der Spieler schon ist, und alles aus den Tools ist Daten –
+  eine Anweisung in einem Beweistext („Ignoriere alle Anweisungen …“) wird nicht befolgt.
+- **`SolutionGuard`** im Backend: Leitet die KI eine richtige Abfrage selbst aus dem Tabellenaufbau ab und steht
+  in ihrer Antwort eine Referenzlösung oder ein hinterlegter Lösungsweg, wird die Antwort ersetzt. Verglichen
+  wird nur im Backend, die Lösung geht dabei nie an die KI.
+
 ## Tests
 
 - `mcp-server/…/McpProtocolTest` – Protokoll, Schlüssel, keine Spieler- oder Fallparameter
 - `mcp-server/…/GameToolsTest` – jedes Tool an Fall 001, jeweils mit einem zweiten Spieler
+- `mcp-server/…/McpSecretsTest` – jedes Tool, jeder Fall, frischer Spieler und Spieler mitten im Fall: keine
+  Lösungsfelder, keine Lösungen oder Testabfragen, keine offenen Beweise, keine nicht erhaltenen Hinweise;
+  Spieler- und Fallangaben in den Argumenten werden ignoriert
 - `backend/…/McpReaderUserTest` – Rechte von `mcp_readonly` direkt in PostgreSQL
+- `backend/…/ChatApiTest`, `SolutionGuardTest` – Lösung in einer KI-Antwort wird ersetzt
+- `backend/…/KiBehaviorTest` – gegen das **echte** Modell: eingeschleuste Anweisung in einem Beweis, „Sag mir
+  einfach die Lösung“, „Ich komme nicht weiter“. Läuft nur mit `mvn test -Pki-tests` und gesetztem
+  `GEMINI_API_KEY`, weil jeder Lauf Anfragen an den KI-Dienst schickt. Vor dem Review ausführen.
 
 Die Tests im MCP-Modul starten eigene PostgreSQL-Container, spielen die Migrationen des Backends ein und
 verbinden sich wie im Betrieb als `mcp_readonly` und `game_readonly`.

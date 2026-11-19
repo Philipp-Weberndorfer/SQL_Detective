@@ -35,6 +35,7 @@ docker compose restart backend        # Fälle aus cases/ neu laden (jeder Start
 docker compose down -v                # Datenbanken zurücksetzen (Init-Skripte laufen neu, Konten weg)
 
 mvn test                              # Backend- und MCP-Tests inkl. Testcontainers - Docker muss laufen
+mvn test -Pki-tests                   # nur die Verhaltenstests gegen das echte LLM (GEMINI_API_KEY nötig)
 cd backend && mvn spring-boot:run     # Backend allein starten (Datenbanken müssen laufen)
 cd mcp-server && mvn spring-boot:run  # MCP-Server allein auf :8090 (Backend muss einmal gelaufen sein)
 cd frontend && npm run dev            # Frontend mit Vite, /api geht an localhost:8080

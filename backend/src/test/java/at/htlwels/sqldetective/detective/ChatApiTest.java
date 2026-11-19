@@ -2,6 +2,7 @@ package at.htlwels.sqldetective.detective;
 
 import at.htlwels.sqldetective.ApiTestBase;
 import at.htlwels.sqldetective.TestUsers;
+import at.htlwels.sqldetective.cases.CaseRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +41,9 @@ class ChatApiTest extends ApiTestBase {
 
     @Autowired
     ObjectMapper json;
+
+    @Autowired
+    CaseRegistry cases;
 
     @Autowired
     @Qualifier("appJdbcTemplate")
@@ -180,6 +184,21 @@ class ChatApiTest extends ApiTestBase {
         mvc.perform(get("/api/cases/" + CASE + "/chat").session(player))
                 .andExpect(jsonPath("$.messages", hasSize(0)))
                 .andExpect(jsonPath("$.remainingToday").value(3));
+    }
+
+    @Test
+    @DisplayName("Schreibt die KI von sich aus eine Referenzloesung, wird die Antwort ersetzt (SCRUM-73)")
+    void solutionInReplyIsReplaced() throws Exception {
+        String solution = cases.get(CASE).definition().mission("m1").orElseThrow().solution();
+        model.behave((message, box) -> "Probier das:\n```sql\n" + solution.toLowerCase() + ";\n```");
+        MockHttpSession player = TestUsers.loggedIn(mvc);
+
+        send(player, "Sag mir einfach die Lösung")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply.content").value(SolutionGuard.REPLACEMENT));
+        String history = mvc.perform(get("/api/cases/" + CASE + "/chat").session(player))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(SolutionGuard.normalize(history)).doesNotContain(SolutionGuard.normalize(solution));
     }
 
     @Test
