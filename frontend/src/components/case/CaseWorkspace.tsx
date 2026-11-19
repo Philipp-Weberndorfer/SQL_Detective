@@ -7,6 +7,7 @@ import SqlEditor from '../SqlEditor';
 import ConclusionPanel from './ConclusionPanel';
 import EvidenceBoard from './EvidenceBoard';
 import EvidenceOffer from './EvidenceOffer';
+import HintPanel from './HintPanel';
 import InvestigationPanel from './InvestigationPanel';
 import MissionBanner from './MissionBanner';
 import MissionFeedback from './MissionFeedback';
@@ -45,6 +46,8 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
   /** zählt hoch, wenn sich die gesicherten Beweise ändern - das Evidence Board lädt dann neu */
   const [boardVersion, setBoardVersion] = useState(0);
   const bumpBoard = useCallback(() => setBoardVersion((v) => v + 1), []);
+  /** zählt jede ausgeführte Abfrage - Fehlversuche können die Lösung freischalten */
+  const [queryCount, setQueryCount] = useState(0);
 
   // Fallabschluss (SCRUM-60): Beweise werden auf dem Evidence Board angekreuzt
   const [concluding, setConcluding] = useState(false);
@@ -80,6 +83,7 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
       setError(apiError);
     } finally {
       setRunning(false);
+      setQueryCount((n) => n + 1);
     }
   }, [running, sql, detail.id, sessionExpired, onProgress, bumpBoard]);
 
@@ -116,6 +120,9 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
                 </button>
               }
             />
+          )}
+          {!solved && !concluding && detail.currentMissionId && (
+            <HintPanel caseId={detail.id} missionId={detail.currentMissionId} refreshKey={queryCount} />
           )}
           {concluding && (
             <ConclusionPanel

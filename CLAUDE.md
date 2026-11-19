@@ -67,6 +67,8 @@ Endpunkte:
 | GET | `/api/cases/{id}/tables[/{name}]` | Tabellen des Falls, Aufbau einer Tabelle (aus dem Speicher, nicht aus der DB) |
 | GET/POST | `/api/cases/{id}/evidence[/{eid}]` | Evidence Board, Beweis sichern |
 | GET/POST | `/api/cases/{id}/conclusion` | Finale ansehen, Schlussfolgerung vorlegen (Prüfung nur im Backend) |
+| GET/POST | `/api/cases/{id}/hints` | Hinweise zur offenen Mission, nächste Stufe anfordern (Stufen aus `case.json`) |
+| POST | `/api/cases/{id}/hints/solution` | Komplettlösung nach allen Stufen und 3 Fehlversuchen, Body `{"confirmed": true}` |
 
 Spielfortschritt liegt in der Anwendungsdatenbank (`case_progress`, `mission_progress`), Zugriff über
 `game/ProgressRepository`. Schemaänderungen dort nur als Flyway-Migration unter

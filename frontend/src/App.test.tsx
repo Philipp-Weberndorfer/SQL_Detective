@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { ApiError, api, type CaseDetail, type CaseSummary, type QueryResult } from './api';
+import { ApiError, api, type CaseDetail, type CaseSummary, type HintState, type QueryResult } from './api';
 import App from './App';
 import { AuthProvider } from './auth';
 
@@ -24,9 +24,25 @@ vi.mock('./api', async (importOriginal) => {
       evidence: vi.fn(),
       conclusion: vi.fn(),
       submitConclusion: vi.fn(),
+      hints: vi.fn(),
+      requestHint: vi.fn(),
+      revealSolution: vi.fn(),
     },
   };
 });
+
+/** Hinweisstand ohne erhaltene Stufen. */
+const noHints: HintState = {
+  missionId: 'm1',
+  missionNumber: 1,
+  hints: [],
+  totalLevels: 4,
+  nextLevel: 1,
+  failedAttempts: 0,
+  requiredFailedAttempts: 3,
+  solutionAvailable: false,
+  revealedSolution: null,
+};
 
 const mocked = vi.mocked(api);
 const user = { id: 1, username: 'max', email: 'max@example.com', role: 'player' };
@@ -81,6 +97,7 @@ beforeEach(() => {
     secured: 0,
     total: 1,
   });
+  mocked.hints.mockResolvedValue(noHints);
 });
 
 describe('Anmeldung', () => {
@@ -611,5 +628,89 @@ describe('SQL-Editor', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Ausführen' }));
     expect(await screen.findByRole('heading', { name: 'Anmelden' })).toBeInTheDocument();
+  });
+});
+
+describe('Hinweisstufen', () => {
+  beforeEach(() => {
+    mocked.me.mockResolvedValue(user);
+  });
+
+  it('gibt Hinweise nur der Reihe nach und zeigt die erhaltenen untereinander', async () => {
+    mocked.hints.mockResolvedValueOnce(noHints).mockResolvedValueOnce({
+      ...noHints,
+      hints: [{ level: 1, text: 'Welche Tabelle hält fest, wem ein Gerät gehört?' }],
+      nextLevel: 2,
+    });
+    mocked.requestHint.mockResolvedValue({ level: 1, text: 'Welche Tabelle hält fest, wem ein Gerät gehört?' });
+    renderAt('/faelle/case-001');
+
+    const panel = await screen.findByRole('region', { name: 'Hinweise' });
+    expect(panel).toHaveTextContent('0 von 4 erhalten');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Hinweis anfordern: Denkanstoß' }));
+
+    expect(mocked.requestHint).toHaveBeenCalledWith('case-001');
+    expect(await within(panel).findByText('Welche Tabelle hält fest, wem ein Gerät gehört?')).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Hinweis anfordern: Konkrete Tabelle' })).toBeInTheDocument();
+    expect(panel).toHaveTextContent('1 von 4 erhalten');
+  });
+
+  it('sagt nach allen Stufen, ab wann es die Lösung gibt', async () => {
+    mocked.hints.mockResolvedValue({
+      ...noHints,
+      hints: [1, 2, 3, 4].map((level) => ({ level, text: `Hinweis ${level}` })),
+      nextLevel: null,
+      failedAttempts: 1,
+    });
+    renderAt('/faelle/case-001');
+
+    const panel = await screen.findByRole('region', { name: 'Hinweise' });
+    expect(await within(panel).findByText('Die Lösung gibt es nach 3 Fehlversuchen (bisher 1).')).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Lösung anzeigen' })).not.toBeInTheDocument();
+  });
+
+  it('zeigt die Lösung erst nach Rückfrage', async () => {
+    const allHints = {
+      ...noHints,
+      hints: [1, 2, 3, 4].map((level) => ({ level, text: `Hinweis ${level}` })),
+      nextLevel: null,
+      failedAttempts: 3,
+      solutionAvailable: true,
+    };
+    mocked.hints.mockResolvedValue(allHints);
+    mocked.revealSolution.mockResolvedValue({
+      ...allHints,
+      solutionAvailable: false,
+      revealedSolution: "SELECT first_name FROM persons WHERE id = 7",
+    });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    renderAt('/faelle/case-001');
+
+    const panel = await screen.findByRole('region', { name: 'Hinweise' });
+    const button = await within(panel).findByRole('button', { name: 'Lösung anzeigen' });
+
+    await userEvent.click(button);
+    expect(mocked.revealSolution).not.toHaveBeenCalled();
+
+    await userEvent.click(button);
+    expect(mocked.revealSolution).toHaveBeenCalledWith('case-001');
+    expect(await within(panel).findByText('SELECT first_name FROM persons WHERE id = 7')).toBeInTheDocument();
+    confirm.mockRestore();
+  });
+
+  it('lädt den Stand nach jeder Abfrage neu, weil Fehlversuche zählen', async () => {
+    mocked.runQuery.mockResolvedValue({
+      columns: ['x'],
+      rows: [],
+      rowCount: 0,
+      truncated: false,
+      durationMs: 1,
+      mission: { missionId: 'm1', solved: false, nextMissionId: null, allSolved: false },
+    });
+    renderAt('/faelle/case-001');
+
+    await screen.findByRole('region', { name: 'Hinweise' });
+    await userEvent.click(screen.getByRole('button', { name: 'Ausführen' }));
+    await waitFor(() => expect(mocked.hints).toHaveBeenCalledTimes(2));
   });
 });

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -60,7 +61,12 @@ class CaseSecretsTest extends ApiTestBase {
                 get("/api/cases/" + c.id() + "/evidence"),
                 get("/api/cases/" + c.id() + "/conclusion"),
                 // ein frischer Spieler versucht, einen Beweis zu sichern - 409, ohne Text
-                post("/api/cases/" + c.id() + "/evidence/" + c.definition().evidence().get(0).id()).with(csrf())
+                post("/api/cases/" + c.id() + "/evidence/" + c.definition().evidence().get(0).id()).with(csrf()),
+                // Hinweise: Stufe 1 ist kein Geheimnis, die Loesung gibt es noch nicht (409)
+                get("/api/cases/" + c.id() + "/hints"),
+                post("/api/cases/" + c.id() + "/hints").with(csrf()),
+                post("/api/cases/" + c.id() + "/hints/solution").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"confirmed\": true}")
         );
     }
 
