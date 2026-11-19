@@ -1,0 +1,226 @@
+{
+  "formatVersion": 1,
+  "id": "case-003",
+  "title": "Das verschwundene Preisgeld",
+  "difficulty": 2,
+  "focus": ["GROUP BY", "COUNT", "SUM", "HAVING"],
+  "requires": ["case-002"],
+
+  "briefing": "Freitag, 23. Oktober: Schulfest der HTL. Sieben Stände verkaufen von 14 bis 20 Uhr Getränke, Waffeln, Würstel und Lose. Der Reinerlös soll das Preisgeld für den Programmierwettbewerb finanzieren – 500 €.\n\nAm Abend sind die Getränke ausverkauft. Beim Zählen stimmt jede Kassa auf den Cent mit dem Kassensystem überein – und trotzdem fehlt in der Abrechnung mehr als das ganze Preisgeld.\n\nDas Kassensystem hat jede einzelne Buchung gespeichert, auch die stornierten. Dazu gibt es den Schichtplan der Stände, die Liste der gelieferten Waren und die Aussagen der Beteiligten.",
+  "goal": "Finde heraus, wer das Geld abgezweigt hat, aus dem das Preisgeld bezahlt werden sollte.",
+
+  "missions": [
+    {
+      "id": "m1",
+      "title": "Wie viele Buchungen hatte jeder Stand?",
+      "output": "Name des Stands und Anzahl aller Buchungen (name, bookings) – stornierte Buchungen zählen mit",
+      "learningGoals": ["COUNT", "GROUP BY"],
+      "expectedResult": {
+        "columns": ["name", "bookings"],
+        "rows": [
+          ["Getränkestand", 309],
+          ["Grillstand", 122],
+          ["Kaffeehaus", 130],
+          ["Kuchenbuffet", 110],
+          ["Popcornstand", 100],
+          ["Tombola", 90],
+          ["Waffelstand", 141]
+        ],
+        "orderMatters": false
+      },
+      "hints": [
+        { "level": 1, "text": "Du sollst nicht jede Buchung einzeln ansehen, sondern sie je Stand zusammenzählen." },
+        { "level": 2, "text": "Die Buchungen stehen in sales, die Namen der Stände in stands. Verbunden sind sie über stand_id." },
+        { "level": 3, "text": "COUNT(*) zählt Zeilen. Mit GROUP BY bekommst du eine Zahl je Gruppe – hier je Stand. Vergiss den Aliasnamen bookings nicht." },
+        { "level": 4, "text": "SELECT st.name, COUNT(*) AS bookings FROM sales s JOIN stands st ON ... GROUP BY ...;" }
+      ],
+      "solution": "SELECT st.name, COUNT(*) AS bookings FROM sales s JOIN stands st ON st.id = s.stand_id GROUP BY st.name",
+      "testQueries": {
+        "correct": [
+          "SELECT st.name, COUNT(s.id) AS bookings FROM stands st JOIN sales s ON s.stand_id = st.id GROUP BY st.id, st.name ORDER BY bookings DESC",
+          "SELECT (SELECT name FROM stands WHERE id = s.stand_id) AS name, COUNT(*) AS bookings FROM sales s GROUP BY s.stand_id"
+        ],
+        "wrong": [
+          "SELECT st.name, COUNT(*) AS bookings FROM sales s JOIN stands st ON st.id = s.stand_id WHERE s.status = 'ok' GROUP BY st.name"
+        ]
+      },
+      "evidenceOnSuccess": "e1"
+    },
+    {
+      "id": "m2",
+      "title": "Wie viel Umsatz hat jeder Stand gemacht – und wie hoch war eine Buchung im Schnitt?",
+      "output": "Name des Stands, Umsatz und durchschnittlicher Betrag je Buchung (name, revenue, avg_amount) – nur nicht stornierte Buchungen, den Durchschnitt auf zwei Nachkommastellen gerundet",
+      "learningGoals": ["SUM", "AVG", "ROUND", "GROUP BY"],
+      "expectedResult": {
+        "columns": ["name", "revenue", "avg_amount"],
+        "rows": [
+          ["Getränkestand", 812.00, 3.05],
+          ["Grillstand", 645.50, 5.38],
+          ["Kaffeehaus", 352.00, 2.71],
+          ["Kuchenbuffet", 319.50, 2.90],
+          ["Popcornstand", 260.00, 2.60],
+          ["Tombola", 117.00, 1.30],
+          ["Waffelstand", 452.00, 3.23]
+        ],
+        "orderMatters": false
+      },
+      "hints": [
+        { "level": 1, "text": "Umsatz ist die Summe der Beträge. Aber zählt eine stornierte Buchung zum Umsatz?" },
+        { "level": 2, "text": "In sales stehen amount und status. Nur Buchungen mit status = 'ok' bringen Geld." },
+        { "level": 3, "text": "SUM(amount) addiert, AVG(amount) bildet den Durchschnitt, ROUND(…, 2) rundet auf zwei Nachkommastellen. Filtere vor dem Gruppieren mit WHERE." },
+        { "level": 4, "text": "SELECT st.name, SUM(s.amount) AS revenue, ROUND(AVG(s.amount), 2) AS avg_amount FROM sales s JOIN stands st ON ... WHERE ... GROUP BY ...;" }
+      ],
+      "solution": "SELECT st.name, SUM(s.amount) AS revenue, ROUND(AVG(s.amount), 2) AS avg_amount FROM sales s JOIN stands st ON st.id = s.stand_id WHERE s.status = 'ok' GROUP BY st.name",
+      "testQueries": {
+        "correct": [
+          "SELECT st.name AS NAME, ROUND(AVG(s.amount), 2) AS AVG_AMOUNT, SUM(s.amount) AS REVENUE FROM stands st JOIN sales s ON s.stand_id = st.id WHERE s.status <> 'storno' GROUP BY st.name ORDER BY revenue DESC",
+          "SELECT st.name, SUM(s.quantity * p.price) AS revenue, ROUND(SUM(s.amount) / COUNT(*), 2) AS avg_amount FROM sales s JOIN stands st ON st.id = s.stand_id JOIN products p ON p.id = s.product_id WHERE s.status = 'ok' GROUP BY st.name"
+        ],
+        "wrong": [
+          "SELECT st.name, SUM(s.amount) AS revenue, ROUND(AVG(s.amount), 2) AS avg_amount FROM sales s JOIN stands st ON st.id = s.stand_id GROUP BY st.name"
+        ]
+      },
+      "evidenceOnSuccess": "e2"
+    },
+    {
+      "id": "m3",
+      "title": "Wie viele Buchungen hatte jeder Stand – getrennt nach gültig und storniert?",
+      "output": "Name des Stands, Status und Anzahl (name, status, bookings) – eine Zeile je Stand und Status",
+      "learningGoals": ["GROUP BY über mehrere Spalten"],
+      "expectedResult": {
+        "columns": ["name", "status", "bookings"],
+        "rows": [
+          ["Getränkestand", "ok", 266],
+          ["Getränkestand", "storno", 43],
+          ["Grillstand", "ok", 120],
+          ["Grillstand", "storno", 2],
+          ["Kaffeehaus", "ok", 130],
+          ["Kuchenbuffet", "ok", 110],
+          ["Popcornstand", "ok", 100],
+          ["Tombola", "ok", 90],
+          ["Waffelstand", "ok", 140],
+          ["Waffelstand", "storno", 1]
+        ],
+        "orderMatters": false
+      },
+      "hints": [
+        { "level": 1, "text": "Die Kassen stimmen mit dem System überein. Was zeigt das System, was in der Kassa gar nicht mehr auftaucht?" },
+        { "level": 2, "text": "Die Spalte status in sales unterscheidet gültige (ok) und stornierte Buchungen." },
+        { "level": 3, "text": "GROUP BY kann nach mehreren Spalten gruppieren – dann gibt es eine Zeile für jede Kombination aus Stand und Status." },
+        { "level": 4, "text": "SELECT st.name, s.status, COUNT(*) AS bookings FROM sales s JOIN stands st ON ... GROUP BY ..., ...;" }
+      ],
+      "solution": "SELECT st.name, s.status, COUNT(*) AS bookings FROM sales s JOIN stands st ON st.id = s.stand_id GROUP BY st.name, s.status",
+      "testQueries": {
+        "correct": [
+          "SELECT st.name, s.status, COUNT(s.id) AS bookings, SUM(s.amount) AS total FROM sales s JOIN stands st ON st.id = s.stand_id GROUP BY s.status, st.name",
+          "SELECT st.name, s.status, COUNT(*) AS bookings FROM stands st, sales s WHERE s.stand_id = st.id GROUP BY st.name, s.status ORDER BY st.name, s.status DESC"
+        ],
+        "wrong": [
+          "SELECT st.name, s.status, COUNT(*) AS bookings FROM sales s JOIN stands st ON st.id = s.stand_id WHERE s.status = 'storno' GROUP BY st.name, s.status"
+        ]
+      },
+      "evidenceOnSuccess": "e3"
+    },
+    {
+      "id": "m4",
+      "title": "Wer hat an der Kassa mehr als fünf Buchungen storniert?",
+      "output": "Vor- und Nachname und Anzahl der Stornos (first_name, last_name, stornos) – nur wer mehr als fünf Buchungen storniert hat",
+      "learningGoals": ["HAVING", "GROUP BY", "JOIN"],
+      "expectedResult": {
+        "columns": ["first_name", "last_name", "stornos"],
+        "rows": [
+          ["Kevin", "Hofstätter", 37],
+          ["Nina", "Gruber", 6]
+        ],
+        "orderMatters": false
+      },
+      "hints": [
+        { "level": 1, "text": "Wer an der Kassa stand, steht bei jeder Buchung dabei. Zähl die Stornos je Person." },
+        { "level": 2, "text": "sales.cashier_id verweist auf persons. Interessant sind nur Buchungen mit status = 'storno'." },
+        { "level": 3, "text": "WHERE filtert einzelne Zeilen vor dem Gruppieren. Bedingungen auf das Ergebnis einer Gruppe – etwa COUNT(*) > 5 – gehören in HAVING." },
+        { "level": 4, "text": "SELECT p.first_name, p.last_name, COUNT(*) AS stornos FROM sales s JOIN persons p ON ... WHERE ... GROUP BY ... HAVING ...;" }
+      ],
+      "solution": "SELECT p.first_name, p.last_name, COUNT(*) AS stornos FROM sales s JOIN persons p ON p.id = s.cashier_id WHERE s.status = 'storno' GROUP BY p.first_name, p.last_name HAVING COUNT(*) > 5",
+      "testQueries": {
+        "correct": [
+          "SELECT p.first_name, p.last_name, COUNT(*) AS stornos FROM persons p JOIN sales s ON s.cashier_id = p.id WHERE s.status = 'storno' GROUP BY p.id, p.first_name, p.last_name HAVING COUNT(*) >= 6 ORDER BY stornos DESC",
+          "SELECT p.first_name, p.last_name, SUM(CASE WHEN s.status = 'storno' THEN 1 ELSE 0 END) AS stornos FROM sales s JOIN persons p ON p.id = s.cashier_id GROUP BY p.first_name, p.last_name HAVING SUM(CASE WHEN s.status = 'storno' THEN 1 ELSE 0 END) > 5"
+        ],
+        "wrong": [
+          "SELECT p.first_name, p.last_name, COUNT(*) AS stornos FROM sales s JOIN persons p ON p.id = s.cashier_id WHERE s.status = 'storno' GROUP BY p.first_name, p.last_name"
+        ]
+      },
+      "evidenceOnSuccess": "e4"
+    },
+    {
+      "id": "m5",
+      "title": "Wie viel Geld machen die stornierten Buchungen je Person aus?",
+      "output": "Vor- und Nachname und Summe der stornierten Beträge (first_name, last_name, storno_total) – für alle, die überhaupt etwas storniert haben",
+      "learningGoals": ["SUM", "GROUP BY", "JOIN"],
+      "expectedResult": {
+        "columns": ["first_name", "last_name", "storno_total"],
+        "rows": [
+          ["Kevin", "Hofstätter", 520.50],
+          ["Nina", "Gruber", 28.00],
+          ["Brigitte", "Auer", 4.50],
+          ["Wolfgang", "Kainz", 4.00],
+          ["Lukas", "Seidl", 3.00]
+        ],
+        "orderMatters": false
+      },
+      "hints": [
+        { "level": 1, "text": "Eine Anzahl ist das eine – aber um wie viel Geld ging es bei den Stornos?" },
+        { "level": 2, "text": "Der Betrag jeder Buchung steht in sales.amount, die Person über cashier_id in persons." },
+        { "level": 3, "text": "Wie in Mission 4, nur mit SUM(amount) statt COUNT(*) – und ohne HAVING, weil alle gefragt sind." },
+        { "level": 4, "text": "SELECT p.first_name, p.last_name, SUM(s.amount) AS storno_total FROM sales s JOIN persons p ON ... WHERE ... GROUP BY ...;" }
+      ],
+      "solution": "SELECT p.first_name, p.last_name, SUM(s.amount) AS storno_total FROM sales s JOIN persons p ON p.id = s.cashier_id WHERE s.status = 'storno' GROUP BY p.first_name, p.last_name",
+      "testQueries": {
+        "correct": [
+          "SELECT p.first_name, p.last_name, SUM(s.amount) AS storno_total, COUNT(*) AS stornos FROM persons p JOIN sales s ON s.cashier_id = p.id WHERE s.status = 'storno' GROUP BY p.id, p.first_name, p.last_name ORDER BY storno_total DESC",
+          "SELECT p.first_name, p.last_name, SUM(s.quantity * pr.price) AS storno_total FROM sales s JOIN persons p ON p.id = s.cashier_id JOIN products pr ON pr.id = s.product_id WHERE s.status = 'storno' GROUP BY p.first_name, p.last_name"
+        ],
+        "wrong": [
+          "SELECT p.first_name, p.last_name, SUM(s.amount) AS storno_total FROM sales s JOIN persons p ON p.id = s.cashier_id GROUP BY p.first_name, p.last_name"
+        ]
+      },
+      "evidenceOnSuccess": "e5"
+    }
+  ],
+
+  "evidence": [
+    {
+      "id": "e1",
+      "title": "Viele Buchungen",
+      "text": "Der Getränkestand hatte mit 309 Buchungen mit Abstand die meisten – mehr als doppelt so viele wie jeder andere Stand."
+    },
+    {
+      "id": "e2",
+      "title": "Zu wenig Umsatz",
+      "text": "Der Getränkestand nahm 812,00 € ein, im Schnitt 3,05 € je Buchung. Geliefert und verkauft wurden aber 561 Getränke zu je 2,00 bis 2,50 € – das wären rund 1.300 €."
+    },
+    {
+      "id": "e3",
+      "title": "Stornos am Getränkestand",
+      "text": "43 Stornos am Getränkestand – an allen anderen Ständen zusammen waren es nur drei."
+    },
+    {
+      "id": "e4",
+      "title": "Wer storniert hat",
+      "text": "Kevin Hofstätter hat 37 Buchungen storniert, Nina Gruber 6. Alle anderen höchstens eine."
+    },
+    {
+      "id": "e5",
+      "title": "Die stornierte Summe",
+      "text": "Die Stornos von Kevin Hofstätter machen zusammen 520,50 € aus – mehr als das ganze Preisgeld. Bei Nina Gruber sind es 28,00 €, bei allen anderen nur wenige Euro."
+    }
+  ],
+
+  "conclusion": {
+    "question": "Wer hat das Geld abgezweigt, aus dem das Preisgeld bezahlt werden sollte?",
+    "options": ["Kevin Hofstätter", "Nina Gruber", "Markus Eder", "Petra Lang"],
+    "correct": "Kevin Hofstätter",
+    "requiredEvidence": ["e3", "e4", "e5"],
+    "maxEvidence": 4
+  }
+}
