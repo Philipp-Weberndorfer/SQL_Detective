@@ -71,6 +71,9 @@ services:
       # Eigentuemer nur fuer das Laden der Faelle beim Start (AE-10)
       GAME_DB_USER: ${GAME_DB_USER}
       GAME_DB_PASSWORD: ${GAME_DB_PASSWORD}
+      # Nur-Lese-Benutzer des MCP-Servers, legt das Backend beim Start an (AE-07)
+      MCP_DB_USER: ${MCP_DB_USER:-mcp_readonly}
+      MCP_DB_PASSWORD: ${MCP_DB_PASSWORD:-mcp_dev}
       CASES_DIR: /app/cases
       QUERY_TIMEOUT_MS: ${QUERY_TIMEOUT_MS}
       QUERY_MAX_ROWS: ${QUERY_MAX_ROWS}
@@ -90,10 +93,30 @@ services:
     ports:
       - "${FRONTEND_PORT:-5173}:80"
 
-  # mcp-server:
-  #   build: ./mcp-server
-  #   container_name: sqld-mcp
-  #   depends_on: [backend]
+  # MCP-Server des KI-Detektivs (AE-07): nur Lese-Tools, keine Loesungen.
+  # Bewusst KEIN Port nach aussen - nur das Backend im Compose-Netz ruft ihn auf,
+  # und nur mit dem gemeinsamen Schluessel MCP_SHARED_SECRET.
+  mcp-server:
+    build: ./mcp-server
+    container_name: sqld-mcp
+    depends_on:
+      app-db:
+        condition: service_healthy
+      game-db:
+        condition: service_healthy
+    environment:
+      APP_DB_URL: jdbc:postgresql://app-db:5432/${APP_DB_NAME}
+      MCP_DB_USER: ${MCP_DB_USER:-mcp_readonly}
+      MCP_DB_PASSWORD: ${MCP_DB_PASSWORD:-mcp_dev}
+      GAME_DB_URL: jdbc:postgresql://game-db:5432/${GAME_DB_NAME}
+      GAME_DB_READONLY_USER: ${GAME_DB_READONLY_USER}
+      GAME_DB_READONLY_PASSWORD: ${GAME_DB_READONLY_PASSWORD}
+      CASES_DIR: /app/cases
+      MCP_SHARED_SECRET: ${MCP_SHARED_SECRET:-dev-mcp-secret}
+    volumes:
+      - ./cases:/app/cases:ro
+    expose:
+      - "8090"
 
 volumes:
   app-db-data:

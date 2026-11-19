@@ -23,17 +23,20 @@ durchnummeriert. Jede Jira-Story verweist in ihrer Beschreibung auf die zugehör
 | LLM | *(in Sprint 1 festzulegen)*                             |
 | MCP-Server | eigene Implementierung, Pflichtbestandteil laut Konzept |
 
-Java 21, Maven. Das Backend liegt unter `backend/`, Paketwurzel `at.htlwels.sqldetective`.
+Java 21, Maven. Das Backend liegt unter `backend/`, Paketwurzel `at.htlwels.sqldetective`. Der MCP-Server ist
+ein eigenes Maven-Modul unter `mcp-server/` (Paket `at.htlwels.sqldetective.mcp`), eigener Container ohne Port
+nach außen. Protokoll, Tools und Lösungsschutz: `docs/architektur/mcp-tools.md`.
 
 ## Befehle
 
 ```bash
-docker compose up                     # alles starten (beide Datenbanken, Backend, Frontend auf :5173)
+docker compose up                     # alles starten (Datenbanken, Backend, MCP-Server, Frontend auf :5173)
 docker compose restart backend        # Fälle aus cases/ neu laden (jeder Start lädt sie neu)
 docker compose down -v                # Datenbanken zurücksetzen (Init-Skripte laufen neu, Konten weg)
 
-mvn test                              # Backend-Tests inkl. Testcontainers - Docker muss laufen
+mvn test                              # Backend- und MCP-Tests inkl. Testcontainers - Docker muss laufen
 cd backend && mvn spring-boot:run     # Backend allein starten (Datenbanken müssen laufen)
+cd mcp-server && mvn spring-boot:run  # MCP-Server allein auf :8090 (Backend muss einmal gelaufen sein)
 cd frontend && npm run dev            # Frontend mit Vite, /api geht an localhost:8080
 cd frontend && npm test               # Frontend-Tests (Vitest)
 ```

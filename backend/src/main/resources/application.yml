@@ -43,6 +43,12 @@ sqldetective:
   # Ordner mit den Faellen (cases/). Leer = ../cases bzw. cases, je nach Startordner.
   cases-dir: ${CASES_DIR:}
 
+  # MCP-Server des KI-Detektivs (AE-07). Das Backend legt beim Start dessen
+  # Nur-Lese-Benutzer in der Anwendungsdatenbank an (afterMigrate.sql).
+  mcp:
+    db-username: ${MCP_DB_USER:mcp_readonly}
+    db-password: ${MCP_DB_PASSWORD:mcp_dev}
+
   # Grenzen fuer Spielerabfragen (F34, F35, F113, F114)
   query:
     timeout-ms: ${QUERY_TIMEOUT_MS:5000}
