@@ -1,8 +1,9 @@
 -- Anwendungsdatenbank: Benutzer, Fortschritt, Spielstand.
 -- Spieler-SQL erreicht diese Datenbank NIEMALS (F108, F109).
 --
--- Laeuft automatisch beim ersten Start des Containers.
--- Nach Aenderungen: docker compose down -v && docker compose up
+-- Laeuft automatisch beim ersten Start des Containers und ist Version 1 des
+-- Schemas. Diese Datei NICHT mehr aendern: Neue Tabellen und Spalten kommen als
+-- Flyway-Migration nach backend/src/main/resources/db/migration (AE-11).
 
 -- ---------------------------------------------------------------- Benutzer
 

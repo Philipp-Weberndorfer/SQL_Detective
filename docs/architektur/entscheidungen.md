@@ -169,3 +169,22 @@ Die Trennung zwischen den Fällen schützt vor Spoilern, sie ist keine Sicherhei
 aus einer Zeichenkette ausführen (z. B. `query_to_xml`), erreichen noch Tabellen anderer Fälle. Das gehört zu
 SCRUM-51 (Systemfunktionen einschränken). Lösungen liegen ohnehin nie in der Datenbank.
 **Datum:** 05.11.2026
+
+---
+
+## AE-11 · Schemaänderungen der Anwendungsdatenbank mit Flyway
+
+**Entscheidung:** Neue Tabellen und Spalten der Anwendungsdatenbank kommen als Flyway-Migration nach
+`backend/src/main/resources/db/migration/`. Das Backend spielt sie beim Start ein. `db/app/01_schema.sql` bleibt
+das Grundschema (Version 1) und wird nicht mehr geändert.
+**Alternativen:** Weiter nur Init-Skripte mit `docker compose down -v` nach jeder Änderung; `CREATE TABLE IF NOT
+EXISTS` beim Start; Liquibase.
+**Begründung:** Init-Skripte laufen nur bei leerem Volume. Jede Schemaänderung hätte bei allen im Team die Konten
+und Spielstände gelöscht und die Definition of Done verletzt („läuft ohne manuelle Zusatzschritte"). Flyway führt
+Buch, welche Migration schon gelaufen ist, und kommt mit bestehenden Datenbanken klar (`baselineOnMigrate`:
+eine Datenbank aus dem Grundschema gilt als Version 1). Liquibase kann dasselbe, ist für reine SQL-Migrationen
+aber umständlicher.
+**Konsequenz:** Flyway hängt von Hand an der `appDataSource` (`config/MigrationConfig`), weil es zwei
+Datenquellen gibt. Die Spieldatenbank bekommt nie Migrationen – dort legt der `CaseLoader` alles an. Eine einmal
+eingespielte Migration wird nie mehr geändert, Korrekturen kommen als neue Migration.
+**Datum:** 19.11.2026

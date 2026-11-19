@@ -4,7 +4,8 @@
 # Zuruecksetzen:    docker compose down -v && docker compose up
 #
 # Wichtig: Die Skripte unter db/ laufen NUR, wenn das jeweilige Volume leer ist.
-# Nach einer Schemaaenderung muss das Volume geloescht werden (down -v).
+# Spaetere Aenderungen an der Anwendungsdatenbank spielt das Backend beim Start
+# als Flyway-Migration ein (AE-11) - dafuer ist kein "down -v" noetig.
 
 services:
 

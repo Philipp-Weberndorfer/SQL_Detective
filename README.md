@@ -50,9 +50,12 @@ eigenes Schema. Nach einer Änderung an einem Fall oder für einen neuen Fall-Or
 docker compose restart backend
 ```
 
-**Datenbank zurücksetzen.** Die Init-Skripte unter `db/` laufen nur, wenn das Volume leer ist. Nach einer
-Änderung dort (z. B. an den Tabellen der Anwendungsdatenbank) so zurücksetzen – dabei gehen auch alle Konten
-und Spielstände verloren:
+**Tabellen der Anwendungsdatenbank ändern.** Neue Tabellen und Spalten kommen als Flyway-Migration nach
+`backend/src/main/resources/db/migration/` (`V3__beschreibung.sql` usw.). Das Backend spielt sie beim Start
+selbst ein, Konten und Spielstände bleiben erhalten (AE-11). `db/app/01_schema.sql` wird nicht mehr geändert.
+
+**Datenbank zurücksetzen.** Die Init-Skripte unter `db/` laufen nur, wenn das Volume leer ist. Wer ganz von vorn
+beginnen will, setzt so zurück – dabei gehen alle Konten und Spielstände verloren:
 
 ```bash
 docker compose down -v && docker compose up

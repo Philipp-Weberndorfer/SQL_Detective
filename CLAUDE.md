@@ -69,7 +69,9 @@ Endpunkte:
 | GET/POST | `/api/cases/{id}/conclusion` | Finale ansehen, Schlussfolgerung vorlegen (Prüfung nur im Backend) |
 
 Spielfortschritt liegt in der Anwendungsdatenbank (`case_progress`, `mission_progress`), Zugriff über
-`game/ProgressRepository`. Öffentliche Antworten sind die Records in `game/CaseDtos` – dort stehen nie
+`game/ProgressRepository`. Schemaänderungen dort nur als Flyway-Migration unter
+`backend/src/main/resources/db/migration/` (AE-11) – `db/app/01_schema.sql` ist Version 1 und bleibt unverändert.
+Jede Spielerabfrage landet in `query_log` (`query/QueryLogRepository`), nie mit Ergebniszeilen. Öffentliche Antworten sind die Records in `game/CaseDtos` – dort stehen nie
 Lösungsfelder.
 
 Anmeldung über Sitzung + CSRF-Cookie (AE-08). Alles außer den offenen Endpunkten und
