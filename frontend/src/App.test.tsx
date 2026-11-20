@@ -857,3 +857,33 @@ describe('AI SQL Error Coach', () => {
     expect(within(alert).queryByRole('button', { name: 'Fehler erklären lassen' })).not.toBeInTheDocument();
   });
 });
+
+describe('KI-Detektiv finden', () => {
+  beforeEach(() => {
+    mocked.me.mockResolvedValue(user);
+  });
+
+  it('springt per Knopf im Fallkopf zum Chat und setzt den Cursor ins Eingabefeld', async () => {
+    renderAt('/faelle/case-001');
+
+    const input = await screen.findByLabelText('Nachricht an den KI-Detektiv');
+    await userEvent.click(screen.getByRole('button', { name: 'KI-Detektiv fragen' }));
+
+    expect(input).toHaveFocus();
+  });
+
+  it('zeigt Tabellen- und Spaltennamen in Antworten als Code', async () => {
+    mocked.chat.mockResolvedValue({
+      messages: [{ role: 'assistant', content: 'Schau dir `schedule_changes` an.', createdAt: '2026-11-19T10:00:00' }],
+      dailyLimit: 50,
+      remainingToday: 50,
+      available: true,
+    });
+    renderAt('/faelle/case-001');
+
+    const chat = await screen.findByRole('region', { name: 'KI-Detektiv' });
+    const code = await within(chat).findByText('schedule_changes');
+    expect(code.tagName).toBe('CODE');
+    expect(chat).not.toHaveTextContent('`');
+  });
+});

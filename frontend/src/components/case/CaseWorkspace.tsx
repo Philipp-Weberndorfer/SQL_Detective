@@ -4,7 +4,7 @@ import { ApiError, api, type CaseDetail, type MissionOutcome, type QueryResult }
 import { useAuth } from '../../auth';
 import ResultTable from '../ResultTable';
 import SqlEditor from '../SqlEditor';
-import ChatPanel from './ChatPanel';
+import ChatPanel, { openChat } from './ChatPanel';
 import ConclusionPanel from './ConclusionPanel';
 import EvidenceBoard from './EvidenceBoard';
 import ErrorCoach from './ErrorCoach';
@@ -98,9 +98,14 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
         <h1>
           <span className="case-number">#{detail.number}</span> {detail.title}
         </h1>
-        <button type="button" className="secondary" onClick={onShowBriefing}>
-          Briefing
-        </button>
+        <div className="case-actions">
+          <button type="button" onClick={openChat}>
+            KI-Detektiv fragen
+          </button>
+          <button type="button" className="secondary" onClick={onShowBriefing}>
+            Briefing
+          </button>
+        </div>
       </div>
 
       <div className="workspace has-side">

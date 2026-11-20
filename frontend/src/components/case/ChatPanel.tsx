@@ -1,8 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { ApiError, api, type ChatMessage, type ChatView } from '../../api';
 import { useAuth } from '../../auth';
+import InlineCode from './InlineCode';
 
 const STUCK = 'Ich komme nicht weiter.';
+
+export const CHAT_SECTION_ID = 'ki-detektiv';
+export const CHAT_INPUT_ID = 'ki-detektiv-eingabe';
+
+/** Springt zum Chat und setzt den Cursor ins Eingabefeld - für den Knopf im Fallkopf. */
+export function openChat() {
+  document.getElementById(CHAT_SECTION_ID)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  document.getElementById(CHAT_INPUT_ID)?.focus({ preventScroll: true });
+}
 
 interface Props {
   caseId: string;
@@ -96,7 +106,7 @@ export default function ChatPanel({ caseId, refreshKey = 0 }: Props) {
   }
 
   return (
-    <section className="panel chat" aria-labelledby="chat-title">
+    <section className="panel chat" id={CHAT_SECTION_ID} aria-labelledby="chat-title">
       <h2 id="chat-title">KI-Detektiv</h2>
       {!view && !error && <p className="muted">Lade …</p>}
       {view && !view.available && (
@@ -110,7 +120,9 @@ export default function ChatPanel({ caseId, refreshKey = 0 }: Props) {
           {messages.map((m, i) => (
             <li key={i} className={`chat-msg ${m.role}`}>
               <span className="chat-author">{m.role === 'user' ? 'Du' : 'Detektiv'}</span>
-              <p>{m.content}</p>
+              <p>
+                <InlineCode text={m.content} />
+              </p>
             </li>
           ))}
           {busy && (
@@ -135,6 +147,7 @@ export default function ChatPanel({ caseId, refreshKey = 0 }: Props) {
       {view?.available && (
         <form className="chat-form" onSubmit={submit}>
           <textarea
+            id={CHAT_INPUT_ID}
             aria-label="Nachricht an den KI-Detektiv"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}

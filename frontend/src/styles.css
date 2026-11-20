@@ -624,6 +624,23 @@ button.small {
 
 /* -------------------------------------------------------- KI-Detektiv */
 
+.case-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Tabellen- und Spaltennamen in Antworten des Detektivs */
+.chat-msg code,
+.coach code {
+  padding: 0 0.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.85em;
+}
+
 .chat-log {
   list-style: none;
   margin: 0 0 0.5rem;

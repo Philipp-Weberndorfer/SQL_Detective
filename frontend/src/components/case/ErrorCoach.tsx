@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ApiError, api } from '../../api';
+import InlineCode from './InlineCode';
 
 interface Props {
   caseId: string;
@@ -35,7 +36,9 @@ export default function ErrorCoach({ caseId, onExplained }: Props) {
     return (
       <div className="coach">
         <span className="coach-author">KI-Detektiv</span>
-        <p>{explanation}</p>
+        <p>
+          <InlineCode text={explanation} />
+        </p>
       </div>
     );
   }
