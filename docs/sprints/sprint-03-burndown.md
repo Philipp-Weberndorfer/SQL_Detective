@@ -3,12 +3,15 @@
 **Zeitraum:** 19.11. – 10.12.2026 · **Commitment:** 66 SP · **Arbeitstage:** 15 (Montag bis Freitag, ohne den
 Feiertag am 08.12.)
 
+**Stand:** 10.12.2026. „Erledigt am“ ist der Tag des letzten Commits der Story auf `feature/SCRUM-sprint3`.
+Der Merge auf `main` steht noch aus – streng nach Definition of Done zählen die Stories erst ab dem Merge.
+
 ```mermaid
 xychart-beta
     title "Sprint 3 – offene Story Points"
     x-axis ["19.11", "20.11", "23.11", "24.11", "25.11", "26.11", "27.11", "30.11", "01.12", "02.12", "03.12", "04.12", "07.12", "09.12", "10.12"]
     y-axis "Offene Story Points" 0 --> 70
-    bar [66, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    bar [8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     line [66, 61.3, 56.6, 51.9, 47.1, 42.4, 37.7, 33, 28.3, 23.6, 18.9, 14.1, 9.4, 4.7, 0]
 ```
 
@@ -36,40 +39,41 @@ Am besten beim Weekly jeden Donnerstag, bei Bedarf öfter:
 
 | Vorgang | Titel | SP | Erledigt am |
 |---|---|---|---|
-| SCRUM-80 | Query Logging | 5 | |
-| SCRUM-72 | MCP-Server mit Lesetools | 13 | |
-| SCRUM-73 | Lösungsschutz der KI | 8 | |
-| SCRUM-66 | Mit dem KI-Detektiv chatten | 8 | |
-| SCRUM-67 | Gestuftes Hinweissystem | 8 | |
-| SCRUM-99 | Fall 002 Der manipulierte Stundenplan | 8 | |
-| SCRUM-100 | Fall 003 Das verschwundene Preisgeld | 8 | |
-| SCRUM-101 | Fall 004 Der geheimnisvolle Login | 8 | |
+| SCRUM-80 | Query Logging | 5 | 19.11. |
+| SCRUM-72 | MCP-Server mit Lesetools | 13 | 19.11. |
+| SCRUM-73 | Lösungsschutz der KI | 8 | 19.11. |
+| SCRUM-66 | Mit dem KI-Detektiv chatten | 8 | 20.11. |
+| SCRUM-67 | Gestuftes Hinweissystem | 8 | 19.11. |
+| SCRUM-99 | Fall 002 Der manipulierte Stundenplan | 8 | 19.11. |
+| SCRUM-100 | Fall 003 Das verschwundene Preisgeld | 8 | 19.11. |
+| SCRUM-101 | Fall 004 Der geheimnisvolle Login | 8 | 19.11. |
 | **Summe** | | **66** | |
-| SCRUM-68 | AI SQL Error Coach *(Stretch, nicht im Commitment)* | 5 | |
+| SCRUM-68 | AI SQL Error Coach *(Stretch, nicht im Commitment)* | 5 | 19.11. |
 
 ## Verlauf
 
 | Tag | Ideal | Offen |
 |---|---|---|
-| Do 19.11. | 66,0 | 66 |
-| Fr 20.11. | 61,3 | |
-| Mo 23.11. | 56,6 | |
-| Di 24.11. | 51,9 | |
-| Mi 25.11. | 47,1 | |
-| Do 26.11. | 42,4 | |
-| Fr 27.11. | 37,7 | |
-| Mo 30.11. | 33,0 | |
-| Di 01.12. | 28,3 | |
-| Mi 02.12. | 23,6 | |
-| Do 03.12. | 18,9 | |
-| Fr 04.12. | 14,1 | |
-| Mo 07.12. | 9,4 | |
-| Mi 09.12. | 4,7 | |
-| Do 10.12. | 0,0 | |
+| Do 19.11. | 66,0 | 8 |
+| Fr 20.11. | 61,3 | 0 |
+| Mo 23.11. | 56,6 | 0 |
+| Di 24.11. | 51,9 | 0 |
+| Mi 25.11. | 47,1 | 0 |
+| Do 26.11. | 42,4 | 0 |
+| Fr 27.11. | 37,7 | 0 |
+| Mo 30.11. | 33,0 | 0 |
+| Di 01.12. | 28,3 | 0 |
+| Mi 02.12. | 23,6 | 0 |
+| Do 03.12. | 18,9 | 0 |
+| Fr 04.12. | 14,1 | 0 |
+| Mo 07.12. | 9,4 | 0 |
+| Mi 09.12. | 4,7 | 0 |
+| Do 10.12. | 0,0 | 0 |
 
 ## Änderungen am Umfang
 
-*(noch keine)*
+- **19.11.:** SCRUM-68 AI SQL Error Coach (5 SP, Stretch) hereingenommen und am selben Tag erledigt – „Offen“
+  ändert sich dadurch nicht.
 
 ---
 
