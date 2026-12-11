@@ -96,4 +96,39 @@ public final class CaseDtos {
     /** Eine Mission mit Nummer, Frage und Zustand fuer den Spieler (F14, F43) - ohne Loesung. */
     public record MissionView(String id, int number, String title, String output, ProgressService.MissionState state) {
     }
+
+    /** Eine erhaltene Hinweisstufe (F58-F61). */
+    public record HintView(int level, String text) {
+    }
+
+    /**
+     * Hinweise zur offenen Mission (SCRUM-67).
+     *
+     * @param missionId        offene Mission, null wenn keine offen ist
+     * @param hints            bereits erhaltene Stufen, aufsteigend
+     * @param totalLevels      wie viele Stufen die Mission hat (meist 4)
+     * @param nextLevel        die naechste anforderbare Stufe, null wenn alle erhalten sind
+     * @param failedAttempts   Fehlversuche bei dieser Mission
+     * @param solutionAvailable true, wenn die Komplettloesung jetzt angefordert werden darf (F62)
+     * @param revealedSolution die Komplettloesung - nur, wenn der Spieler sie schon angefordert hat
+     */
+    public record HintState(
+            String missionId,
+            Integer missionNumber,
+            List<HintView> hints,
+            int totalLevels,
+            Integer nextLevel,
+            int failedAttempts,
+            int requiredFailedAttempts,
+            boolean solutionAvailable,
+            String revealedSolution
+    ) {
+    }
+
+    /** Die Komplettloesung gibt es nur nach ausdruecklicher Bestaetigung (F62). */
+    public record SolutionRequest(
+            @jakarta.validation.constraints.AssertTrue(message = "Bitte bestätige, dass du die Lösung sehen willst.")
+            boolean confirmed
+    ) {
+    }
 }

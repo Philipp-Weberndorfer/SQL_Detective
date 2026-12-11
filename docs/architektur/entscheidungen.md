@@ -83,22 +83,42 @@ bewusst gewählt werden (z. B. React Router). Der Entwicklungsserver läuft auf 
 
 ## AE-06 · LLM-Anbieter und Modell
 
-**Entscheidung:** *(offen – in Sprint 1 zu entscheiden)*
-**Zu klären:** Welches Modell, wer zahlt die Kosten, wie wird der Verbrauch je Spieler begrenzt.
-**Hinweis:** Weil Schema und Fallkontext in jeder Anfrage gleich sind, spart Prompt Caching hier besonders
-viel. Ein Nutzungslimit pro Spieler sollte von Anfang an eingebaut werden – ein Testlauf mit einer ganzen
-Klasse erzeugt sonst unerwartet hohe Kosten.
-**Datum:**
+**Entscheidung:** Für Entwicklung und Tests im Schulprojekt nutzen wir die **Gemini-API von Google** im
+kostenlosen Kontingent. Das Backend spricht sie direkt über REST an (`generateContent`), ohne SDK. Das Modell
+ist über `GEMINI_MODEL` einstellbar, Standard ist `gemini-3.5-flash-lite`. Der Schlüssel steht nur in der lokalen
+`.env` (`GEMINI_API_KEY`).
+**Alternativen:** Claude über die Anthropic-API (kostenpflichtig), ein lokales Modell über Ollama.
+**Begründung:** Kostet im Team nichts und reicht zum Entwickeln und Testen. Die Anbindung über REST hält die
+Abhängigkeit klein: Ein Wechsel des Anbieters betrifft nur die Klasse `GeminiDetectiveModel`, nicht den
+MCP-Server und nicht die Spiellogik (AE-07).
+**Konsequenz:** Laut den Nutzungsbedingungen der Gemini-API (Stand 23.03.2026) gilt: Nutzung erst ab 18 Jahren,
+keine Anwendungen, die sich an Minderjährige richten, und für Nutzer im EWR nur die kostenpflichtigen Dienste.
+Das Gratiskontingent ist damit **nur für das Team** zulässig. Bevor Schülerinnen und Schüler das Spiel mit
+KI-Detektiv nutzen, muss diese Entscheidung neu getroffen werden (bezahlter Zugang oder anderer Anbieter).
+Jeder Spieler hat ein Tageslimit für Chatnachrichten (`CHAT_DAILY_LIMIT`). Ohne Schlüssel oder bei Ausfall
+bleibt das Spiel bedienbar, nur der KI-Detektiv antwortet nicht.
+**Datum:** 19.11.2026
 
 ---
 
 ## AE-07 · Anbindung des MCP-Servers
 
-**Entscheidung:** *(offen – in Sprint 1 zu entscheiden)*
-**Zu klären:** Wird der eigene MCP-Server über den MCP-Connector der LLM-API angebunden, oder werden die
-Tools direkt als Tool-Definitionen übergeben? Das beeinflusst den Aufbau des Servers und sollte vor dem
-Start von Sprint 3 feststehen.
-**Datum:**
+**Entscheidung:** Der MCP-Server läuft als eigener Container und ist nur im Compose-Netz erreichbar. Das
+**Backend ist der MCP-Client**: Es holt die Tool-Liste vom Server, gibt sie dem LLM als Tool-Definitionen mit
+und führt jeden Tool-Aufruf der KI selbst beim MCP-Server aus. Server und Client sind eine eigene
+Implementierung des MCP-Protokolls (JSON-RPC 2.0 über „Streamable HTTP", Antworten als JSON).
+**Alternativen:** Den MCP-Connector der LLM-API nutzen, der den MCP-Server direkt aufruft; ein MCP-SDK
+verwenden.
+**Begründung:** Für den Connector müsste der MCP-Server öffentlich über HTTPS erreichbar sein – im Docker
+Compose auf dem Laptop und im Schulnetz ist er das nicht. Als Client behält das Backend die Kontrolle, **für
+welchen Spieler** ein Tool läuft: Spieler-ID und Fall schickt das Backend als Header mit, kein Tool nimmt sie
+als Parameter, die KI kann sie also nicht wählen. Eine eigene Implementierung ist im Konzept verlangt und bei
+vier Methoden (`initialize`, `tools/list`, `tools/call`, `ping`) überschaubar.
+**Konsequenz:** Der MCP-Server liest die Fälle mit einem eigenen, reduzierten Modell, in dem Lösungsfelder gar
+nicht vorkommen. Er greift mit dem Nur-Lese-Benutzer `mcp_readonly` auf die Anwendungsdatenbank und mit
+`game_readonly` auf die Spieldatenbank zu und nimmt nur Anfragen mit dem gemeinsamen Schlüssel
+`MCP_SHARED_SECRET` an. Die Tools sind in `docs/architektur/mcp-tools.md` beschrieben.
+**Datum:** 19.11.2026
 
 ---
 
@@ -149,3 +169,22 @@ Die Trennung zwischen den Fällen schützt vor Spoilern, sie ist keine Sicherhei
 aus einer Zeichenkette ausführen (z. B. `query_to_xml`), erreichen noch Tabellen anderer Fälle. Das gehört zu
 SCRUM-51 (Systemfunktionen einschränken). Lösungen liegen ohnehin nie in der Datenbank.
 **Datum:** 05.11.2026
+
+---
+
+## AE-11 · Schemaänderungen der Anwendungsdatenbank mit Flyway
+
+**Entscheidung:** Neue Tabellen und Spalten der Anwendungsdatenbank kommen als Flyway-Migration nach
+`backend/src/main/resources/db/migration/`. Das Backend spielt sie beim Start ein. `db/app/01_schema.sql` bleibt
+das Grundschema (Version 1) und wird nicht mehr geändert.
+**Alternativen:** Weiter nur Init-Skripte mit `docker compose down -v` nach jeder Änderung; `CREATE TABLE IF NOT
+EXISTS` beim Start; Liquibase.
+**Begründung:** Init-Skripte laufen nur bei leerem Volume. Jede Schemaänderung hätte bei allen im Team die Konten
+und Spielstände gelöscht und die Definition of Done verletzt („läuft ohne manuelle Zusatzschritte"). Flyway führt
+Buch, welche Migration schon gelaufen ist, und kommt mit bestehenden Datenbanken klar (`baselineOnMigrate`:
+eine Datenbank aus dem Grundschema gilt als Version 1). Liquibase kann dasselbe, ist für reine SQL-Migrationen
+aber umständlicher.
+**Konsequenz:** Flyway hängt von Hand an der `appDataSource` (`config/MigrationConfig`), weil es zwei
+Datenquellen gibt. Die Spieldatenbank bekommt nie Migrationen – dort legt der `CaseLoader` alles an. Eine einmal
+eingespielte Migration wird nie mehr geändert, Korrekturen kommen als neue Migration.
+**Datum:** 19.11.2026

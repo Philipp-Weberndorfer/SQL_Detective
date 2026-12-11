@@ -15,6 +15,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -43,9 +44,11 @@ class CaseListApiTest extends ApiTestBase {
                 .andExpect(jsonPath("$[0].title").value("Der verschwundene Laptop"))
                 .andExpect(jsonPath("$[0].difficulty").value(1))
                 .andExpect(jsonPath("$[0].focus[0]").value("SELECT"))
-                // der Testfall aus einem eigenen Ordner taucht ohne Codeaenderung auf
-                .andExpect(jsonPath("$[1].id").value("case-900"))
-                .andExpect(jsonPath("$[1].title").value("Der Testfall"));
+                .andExpect(jsonPath("$[1].id").value("case-002"))
+                .andExpect(jsonPath("$[1].difficulty").value(2))
+                // der Testfall aus einem eigenen Ordner taucht ohne Codeaenderung auf - als letzter
+                .andExpect(jsonPath("$[-1:].id").value(contains("case-900")))
+                .andExpect(jsonPath("$[-1:].title").value(contains("Der Testfall")));
     }
 
     @Test

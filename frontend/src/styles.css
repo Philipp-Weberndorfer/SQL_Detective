@@ -622,6 +622,200 @@ button.small {
   font-size: 0.92rem;
 }
 
+/* -------------------------------------------------------- KI-Detektiv */
+
+.case-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Tabellen- und Spaltennamen in Antworten des Detektivs */
+.chat-msg code,
+.coach code {
+  padding: 0 0.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.85em;
+}
+
+.chat-log {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.chat-msg {
+  max-width: 92%;
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+  background: #efece6;
+}
+
+.chat-msg.user {
+  align-self: flex-end;
+  background: #f6e9e9;
+}
+
+.chat-msg p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-author {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.chat-msg.pending {
+  background: transparent;
+  color: var(--muted);
+}
+
+.chat-empty {
+  margin: 0 0 0.5rem;
+  font-size: 0.88rem;
+}
+
+.chat-error {
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.6rem;
+  background: var(--error-bg);
+  border: 1px solid var(--error-border);
+  border-radius: 6px;
+  font-size: 0.88rem;
+}
+
+.chat-form textarea {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.9rem;
+  resize: vertical;
+}
+
+.chat-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.chat-limit {
+  margin: 0.3rem 0 0;
+  font-size: 0.78rem;
+}
+
+/* ------------------------------------------------- AI SQL Error Coach */
+
+.coach-actions {
+  margin-top: 0.5rem;
+}
+
+.coach-note {
+  margin: 0.3rem 0 0;
+  font-size: 0.88rem;
+}
+
+.coach {
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.coach p {
+  margin: 0.15rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.coach-author {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* ----------------------------------------------------- Hinweisstufen */
+
+.hint-panel {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 1rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.92rem;
+}
+
+.hint-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.hint-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.hint-list {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+}
+
+.hint-list li {
+  padding: 0.3rem 0;
+  border-bottom: 1px solid #efece6;
+}
+
+.hint-level {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.hint-text {
+  overflow-wrap: anywhere;
+}
+
+.hint-note {
+  margin: 0.4rem 0 0;
+}
+
+.hint-solution {
+  margin-top: 0.5rem;
+}
+
+.hint-solution pre {
+  margin: 0.2rem 0 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--notice-bg);
+  border: 1px solid var(--notice-border);
+  border-radius: 6px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, Consolas, monospace;
+}
+
 .conclusion {
   margin: 0 0 0.75rem;
 }

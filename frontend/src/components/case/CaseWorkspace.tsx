@@ -4,9 +4,12 @@ import { ApiError, api, type CaseDetail, type MissionOutcome, type QueryResult }
 import { useAuth } from '../../auth';
 import ResultTable from '../ResultTable';
 import SqlEditor from '../SqlEditor';
+import ChatPanel, { openChat } from './ChatPanel';
 import ConclusionPanel from './ConclusionPanel';
 import EvidenceBoard from './EvidenceBoard';
+import ErrorCoach from './ErrorCoach';
 import EvidenceOffer from './EvidenceOffer';
+import HintPanel from './HintPanel';
 import InvestigationPanel from './InvestigationPanel';
 import MissionBanner from './MissionBanner';
 import MissionFeedback from './MissionFeedback';
@@ -45,6 +48,11 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
   /** zählt hoch, wenn sich die gesicherten Beweise ändern - das Evidence Board lädt dann neu */
   const [boardVersion, setBoardVersion] = useState(0);
   const bumpBoard = useCallback(() => setBoardVersion((v) => v + 1), []);
+  /** zählt jede ausgeführte Abfrage - Fehlversuche können die Lösung freischalten */
+  const [queryCount, setQueryCount] = useState(0);
+  /** zählt hoch, wenn der Error Coach etwas in den Chatverlauf geschrieben hat */
+  const [chatVersion, setChatVersion] = useState(0);
+  const bumpChat = useCallback(() => setChatVersion((v) => v + 1), []);
 
   // Fallabschluss (SCRUM-60): Beweise werden auf dem Evidence Board angekreuzt
   const [concluding, setConcluding] = useState(false);
@@ -80,6 +88,7 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
       setError(apiError);
     } finally {
       setRunning(false);
+      setQueryCount((n) => n + 1);
     }
   }, [running, sql, detail.id, sessionExpired, onProgress, bumpBoard]);
 
@@ -89,9 +98,14 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
         <h1>
           <span className="case-number">#{detail.number}</span> {detail.title}
         </h1>
-        <button type="button" className="secondary" onClick={onShowBriefing}>
-          Briefing
-        </button>
+        <div className="case-actions">
+          <button type="button" onClick={openChat}>
+            KI-Detektiv fragen
+          </button>
+          <button type="button" className="secondary" onClick={onShowBriefing}>
+            Briefing
+          </button>
+        </div>
       </div>
 
       <div className="workspace has-side">
@@ -116,6 +130,9 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
                 </button>
               }
             />
+          )}
+          {!solved && !concluding && detail.currentMissionId && (
+            <HintPanel caseId={detail.id} missionId={detail.currentMissionId} refreshKey={queryCount} />
           )}
           {concluding && (
             <ConclusionPanel
@@ -147,6 +164,9 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
             <div className="error-box" role="alert">
               <strong>{ERROR_TITLES[error.type] ?? 'Fehler'}</strong>
               <pre>{error.message}</pre>
+              {(error.type === 'SQL' || error.type === 'VALIDATION') && (
+                <ErrorCoach key={queryCount} caseId={detail.id} onExplained={bumpChat} />
+              )}
             </div>
           )}
 
@@ -165,6 +185,7 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
 
         <aside className="workspace-side">
           <InvestigationPanel goal={detail.goal} missions={detail.missions} />
+          <ChatPanel caseId={detail.id} refreshKey={chatVersion} />
           <EvidenceBoard
             caseId={detail.id}
             version={boardVersion}

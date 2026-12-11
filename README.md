@@ -40,6 +40,10 @@ docker compose up
 Alle Werte (Ports, Passwörter, Zeitlimit, Zeilenlimit) stehen in `.env`, Vorlage ist `.env.example`.
 Der erste Start dauert einige Minuten, weil Maven- und npm-Abhängigkeiten geladen werden.
 
+**KI-Detektiv einrichten.** Den eigenen Gemini-API-Schlüssel in `.env` bei `GEMINI_API_KEY` eintragen und
+`docker compose up` neu starten. Ohne Schlüssel läuft alles außer dem Chat. Das kostenlose Gemini-Kontingent ist
+laut den Nutzungsbedingungen nur für das Team zum Entwickeln und Testen gedacht (AE-06).
+
 **Frontend ohne Docker entwickeln.** Datenbanken und Backend per `docker compose up app-db game-db backend`
 starten, dann `cd frontend && npm install && npm run dev`. Vite leitet `/api` an `localhost:8080` weiter.
 
@@ -50,9 +54,12 @@ eigenes Schema. Nach einer Änderung an einem Fall oder für einen neuen Fall-Or
 docker compose restart backend
 ```
 
-**Datenbank zurücksetzen.** Die Init-Skripte unter `db/` laufen nur, wenn das Volume leer ist. Nach einer
-Änderung dort (z. B. an den Tabellen der Anwendungsdatenbank) so zurücksetzen – dabei gehen auch alle Konten
-und Spielstände verloren:
+**Tabellen der Anwendungsdatenbank ändern.** Neue Tabellen und Spalten kommen als Flyway-Migration nach
+`backend/src/main/resources/db/migration/` (`V3__beschreibung.sql` usw.). Das Backend spielt sie beim Start
+selbst ein, Konten und Spielstände bleiben erhalten (AE-11). `db/app/01_schema.sql` wird nicht mehr geändert.
+
+**Datenbank zurücksetzen.** Die Init-Skripte unter `db/` laufen nur, wenn das Volume leer ist. Wer ganz von vorn
+beginnen will, setzt so zurück – dabei gehen alle Konten und Spielstände verloren:
 
 ```bash
 docker compose down -v && docker compose up
@@ -61,9 +68,13 @@ docker compose down -v && docker compose up
 ## Tests
 
 ```bash
-mvn test                      # aus der Projektwurzel, testet alle Java-Module
+mvn test                      # aus der Projektwurzel, testet Backend und MCP-Server
 cd frontend && npm test       # Frontend-Tests (Vitest)
+mvn test -Pki-tests           # Verhalten des KI-Detektivs gegen das echte LLM (GEMINI_API_KEY nötig)
 ```
+
+`mvn test` ruft nie einen echten KI-Dienst auf und braucht keinen API-Schlüssel. Die Verhaltenstests
+(`-Pki-tests`) schicken echte Anfragen und werden deshalb gezielt vor dem Review ausgeführt.
 
 Die Backend-Tests starten über Testcontainers eigene PostgreSQL-Container mit den Skripten aus `db/` und laden
 alle Fälle aus `cases/` sowie den Testfall unter `backend/src/test/resources/test-cases/`.
@@ -95,6 +106,15 @@ Vollständig und ausprobierbar unter http://localhost:8080/swagger-ui.html.
 | POST | `/api/cases/{id}/evidence/{eid}` | ja | gefundenes Beweisstück sichern (409 `RULE`, wenn noch nicht gefunden) |
 | GET | `/api/cases/{id}/conclusion` | ja | Finale: Frage und Antworten (erst nach allen Missionen) |
 | POST | `/api/cases/{id}/conclusion` | ja | Schlussfolgerung vorlegen, Body `{"answer", "evidenceIds"}` |
+| GET | `/api/cases/{id}/hints` | ja | Hinweise zur offenen Mission und was als Nächstes möglich ist |
+| POST | `/api/cases/{id}/hints` | ja | nächste Hinweisstufe anfordern (409 `RULE`, wenn alle erhalten) |
+| POST | `/api/cases/{id}/hints/solution` | ja | Komplettlösung nach allen Stufen und drei Fehlversuchen, Body `{"confirmed": true}` |
+| GET | `/api/cases/{id}/chat` | ja | Chatverlauf mit dem KI-Detektiv, Tageslimit und ob er erreichbar ist |
+| POST | `/api/cases/{id}/chat` | ja | Nachricht an den KI-Detektiv, Body `{"message"}` (429 `LIMIT`, 503 `KI_UNAVAILABLE`) |
+| POST | `/api/cases/{id}/chat/explain-error` | ja | AI SQL Error Coach: erklärt die letzte fehlgeschlagene Abfrage, ohne die Korrektur zu verraten |
+
+Der MCP-Server hat keine öffentliche API. Er ist nur im Compose-Netz für das Backend erreichbar, seine Tools
+stehen in [`docs/architektur/mcp-tools.md`](docs/architektur/mcp-tools.md).
 
 Fehler kommen immer als `{"message": "...", "type": "..."}` zurück. `type` ist z. B. `VALIDATION`
 (abgewiesen), `SQL` (PostgreSQL-Fehler), `TIMEOUT`, `UNAUTHORIZED`, `NOT_FOUND`, `RULE` (Spielregel) oder `CONFLICT`.

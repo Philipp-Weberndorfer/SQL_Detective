@@ -70,6 +70,9 @@ public final class TestDatabases {
 
         // kurzes Zeitlimit, damit der Timeout-Test nicht lange wartet
         registry.add("sqldetective.query.timeout-ms", () -> "1000");
+
+        // kleines Tageslimit, damit der Limit-Test schnell an die Grenze kommt
+        registry.add("sqldetective.detective.daily-limit", () -> "3");
     }
 
     public static CaseLoader caseLoader() {

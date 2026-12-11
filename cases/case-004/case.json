@@ -1,0 +1,200 @@
+{
+  "formatVersion": 1,
+  "id": "case-004",
+  "title": "Der geheimnisvolle Login",
+  "difficulty": 3,
+  "focus": ["Subqueries", "EXISTS", "korrelierte Subquery"],
+  "requires": ["case-003"],
+
+  "briefing": "Samstag, 7. November, 02:13 Uhr: Im Notensystem meldet sich jemand mit dem Konto von Frau Professor Reiter an. In den nächsten Minuten werden drei Noten der 4BHIT verbessert – zwei in Mathematik, eine in Englisch.\n\nFrau Reiter schwört, dass sie geschlafen hat.\n\nDas Notensystem speichert jede Anmeldung und jede Notenänderung. Das WLAN von Schule und Schülerheim weiß, welches Gerät wann welche IP-Adresse hatte. Dazu gibt es das Abmeldebuch des Schülerheims und die Aussagen der Beteiligten.",
+  "goal": "Finde heraus, wer sich in der Nacht mit dem Konto von Frau Reiter angemeldet und die Noten geändert hat.",
+
+  "missions": [
+    {
+      "id": "m1",
+      "title": "Wer hat in der Nacht auf Samstag eine bessere Note bekommen?",
+      "output": "Vor- und Nachname (first_name, last_name) – alle, deren Note am 7. November zwischen 00:00 und 06:00 Uhr geändert wurde, jede Person nur einmal",
+      "learningGoals": ["Subquery mit IN"],
+      "expectedResult": {
+        "columns": ["first_name", "last_name"],
+        "rows": [
+          ["Florian", "Pichler"],
+          ["Elias", "Haider"],
+          ["Jana", "Wimmer"]
+        ],
+        "orderMatters": false
+      },
+      "hints": [
+        { "level": 1, "text": "Zuerst brauchst du die Notenänderungen der Nacht – dann die Menschen dahinter." },
+        { "level": 2, "text": "grade_changes verweist mit entry_id auf grade_entries, und dort steht mit student_id, wessen Note es ist." },
+        { "level": 3, "text": "Eine Subquery kann eine Liste liefern: Hol dir in der inneren Abfrage die student_id aller nächtlichen Änderungen und such in der äußeren mit WHERE id IN (…) die passenden Personen." },
+        { "level": 4, "text": "SELECT first_name, last_name FROM persons WHERE id IN (SELECT e.student_id FROM grade_changes c JOIN grade_entries e ON ... WHERE c.changed_at >= ... AND c.changed_at < ...);" }
+      ],
+      "solution": "SELECT first_name, last_name FROM persons WHERE id IN (SELECT e.student_id FROM grade_changes c JOIN grade_entries e ON e.id = c.entry_id WHERE c.changed_at >= '2026-11-07 00:00' AND c.changed_at < '2026-11-07 06:00')",
+      "testQueries": {
+        "correct": [
+          "SELECT DISTINCT p.first_name, p.last_name FROM grade_changes c JOIN grade_entries e ON e.id = c.entry_id JOIN persons p ON p.id = e.student_id WHERE c.changed_at BETWEEN '2026-11-07 00:00' AND '2026-11-07 06:00'",
+          "SELECT p.first_name, p.last_name FROM persons p WHERE EXISTS (SELECT 1 FROM grade_entries e JOIN grade_changes c ON c.entry_id = e.id WHERE e.student_id = p.id AND c.changed_at::date = '2026-11-07')"
+        ],
+        "wrong": [
+          "SELECT first_name, last_name FROM persons WHERE id IN (SELECT e.student_id FROM grade_changes c JOIN grade_entries e ON e.id = c.entry_id)"
+        ]
+      },
+      "evidenceOnSuccess": "e1"
+    },
+    {
+      "id": "m2",
+      "title": "Mit welchem Konto und von welcher IP-Adresse kam die letzte Anmeldung vor der ersten nächtlichen Notenänderung?",
+      "output": "Benutzername, Zeitpunkt und IP-Adresse (username, login_at, ip_address) – nur diese eine Anmeldung",
+      "learningGoals": ["skalare Subquery", "MAX", "MIN"],
+      "expectedResult": {
+        "columns": ["username", "login_at", "ip_address"],
+        "rows": [["mreiter", "2026-11-07 02:13:05", "10.30.4.37"]],
+        "orderMatters": false
+      },
+      "hints": [
+        { "level": 1, "text": "Zwei Zeitpunkte sind wichtig: wann die erste Note der Nacht geändert wurde – und welche Anmeldung kurz davor war." },
+        { "level": 2, "text": "Die erste nächtliche Änderung findest du mit MIN(changed_at) in grade_changes, die Anmeldungen stehen in login_events." },
+        { "level": 3, "text": "Eine Subquery, die genau einen Wert liefert, kannst du wie eine Zahl vergleichen. Verschachtle zwei davon: die späteste Anmeldung (MAX), die nicht nach der ersten Änderung (MIN) liegt." },
+        { "level": 4, "text": "SELECT a.username, l.login_at, l.ip_address FROM login_events l JOIN accounts a ON ... WHERE l.login_at = (SELECT MAX(login_at) FROM login_events WHERE login_at <= (SELECT MIN(...) FROM ... WHERE ...));" }
+      ],
+      "solution": "SELECT a.username, l.login_at, l.ip_address FROM login_events l JOIN accounts a ON a.id = l.account_id WHERE l.login_at = (SELECT MAX(login_at) FROM login_events WHERE login_at <= (SELECT MIN(changed_at) FROM grade_changes WHERE changed_at >= '2026-11-07'))",
+      "testQueries": {
+        "correct": [
+          "SELECT a.username, l.login_at, l.ip_address FROM login_events l JOIN accounts a ON a.id = l.account_id WHERE l.login_at <= '2026-11-07 02:14:30' ORDER BY l.login_at DESC LIMIT 1",
+          "SELECT (SELECT username FROM accounts WHERE id = l.account_id) AS username, l.login_at, l.ip_address FROM login_events l WHERE l.login_at < (SELECT MIN(changed_at) FROM grade_changes WHERE changed_at::date = '2026-11-07') AND l.login_at > '2026-11-07 02:05'"
+        ],
+        "wrong": [
+          "SELECT a.username, l.login_at, l.ip_address FROM login_events l JOIN accounts a ON a.id = l.account_id WHERE l.login_at = (SELECT MAX(login_at) FROM login_events WHERE login_at < '2026-11-07 06:00')"
+        ]
+      },
+      "evidenceOnSuccess": "e2"
+    },
+    {
+      "id": "m3",
+      "title": "Welches Gerät hatte um 02:13 Uhr die IP-Adresse 10.30.4.37 – und wem gehört es?",
+      "output": "Gerätename, Vor- und Nachname des Besitzers (label, first_name, last_name)",
+      "learningGoals": ["Subquery in FROM", "Zeiträume"],
+      "expectedResult": {
+        "columns": ["label", "first_name", "last_name"],
+        "rows": [["NB-0417", "Elias", "Haider"]],
+        "orderMatters": false
+      },
+      "hints": [
+        { "level": 1, "text": "Eine IP-Adresse im WLAN gehört nicht für immer demselben Gerät. Auf den Zeitpunkt kommt es an." },
+        { "level": 2, "text": "wlan_sessions hält fest, welches Gerät von started_at bis ended_at welche ip_address hatte. Gerät und Besitzer stehen in devices und persons." },
+        { "level": 3, "text": "Ermittle in einer Subquery die device_id der Sitzung, die um 02:13 Uhr lief (started_at <= … AND ended_at >= …). Diese Subquery kannst du in FROM wie eine Tabelle verwenden – oder mit WHERE id = (…) vergleichen." },
+        { "level": 4, "text": "SELECT d.label, p.first_name, p.last_name FROM (SELECT device_id FROM wlan_sessions WHERE ip_address = ... AND started_at <= ... AND ended_at >= ...) AS s JOIN devices d ON ... JOIN persons p ON ...;" }
+      ],
+      "solution": "SELECT d.label, p.first_name, p.last_name FROM (SELECT device_id FROM wlan_sessions WHERE ip_address = '10.30.4.37' AND started_at <= '2026-11-07 02:13' AND ended_at >= '2026-11-07 02:13') AS s JOIN devices d ON d.id = s.device_id JOIN persons p ON p.id = d.owner_id",
+      "testQueries": {
+        "correct": [
+          "SELECT d.label, p.first_name, p.last_name FROM wlan_sessions w JOIN devices d ON d.id = w.device_id JOIN persons p ON p.id = d.owner_id WHERE w.ip_address = '10.30.4.37' AND '2026-11-07 02:13' BETWEEN w.started_at AND w.ended_at",
+          "SELECT d.label, p.first_name, p.last_name, d.device_type FROM devices d JOIN persons p ON p.id = d.owner_id WHERE d.id = (SELECT device_id FROM wlan_sessions WHERE ip_address = '10.30.4.37' AND started_at < '2026-11-07 02:13:05' AND ended_at > '2026-11-07 02:13:05')"
+        ],
+        "wrong": [
+          "SELECT DISTINCT d.label, p.first_name, p.last_name FROM wlan_sessions w JOIN devices d ON d.id = w.device_id JOIN persons p ON p.id = d.owner_id WHERE w.ip_address = '10.30.4.37'"
+        ]
+      },
+      "evidenceOnSuccess": "e3"
+    },
+    {
+      "id": "m4",
+      "title": "Wer war in der Nacht auf Samstag im Schülerheim?",
+      "output": "Vor- und Nachname und Zimmer (first_name, last_name, dorm_room) – alle Heimbewohner, die um 02:13 Uhr nicht abgemeldet waren",
+      "learningGoals": ["NOT EXISTS", "korrelierte Subquery"],
+      "expectedResult": {
+        "columns": ["first_name", "last_name", "dorm_room"],
+        "rows": [
+          ["Florian", "Pichler", "H-204"],
+          ["Moritz", "Zehetner", "H-201"],
+          ["Leonie", "Aigner", "H-110"],
+          ["Samuel", "Riedl", "H-203"],
+          ["Theresa", "Brandl", "H-112"]
+        ],
+        "orderMatters": false
+      },
+      "hints": [
+        { "level": 1, "text": "Wer nicht im Heim war, hat sich ins Abmeldebuch eingetragen. Gesucht sind also die, für die es KEINEN passenden Eintrag gibt." },
+        { "level": 2, "text": "Die Bewohner stehen in dorm_residents, das Abmeldebuch in dorm_signouts mit leave_at und return_at." },
+        { "level": 3, "text": "NOT EXISTS (…) ist wahr, wenn die Subquery keine Zeile findet. Die Subquery muss sich auf den Bewohner der äußeren Abfrage beziehen und prüfen, ob seine Abmeldung den Zeitpunkt 02:13 Uhr umschließt." },
+        { "level": 4, "text": "SELECT p.first_name, p.last_name, r.dorm_room FROM dorm_residents r JOIN persons p ON ... WHERE NOT EXISTS (SELECT 1 FROM dorm_signouts s WHERE s.person_id = r.person_id AND s.leave_at < ... AND s.return_at > ...);" }
+      ],
+      "solution": "SELECT p.first_name, p.last_name, r.dorm_room FROM dorm_residents r JOIN persons p ON p.id = r.person_id WHERE NOT EXISTS (SELECT 1 FROM dorm_signouts s WHERE s.person_id = r.person_id AND s.leave_at < '2026-11-07 02:13' AND s.return_at > '2026-11-07 02:13')",
+      "testQueries": {
+        "correct": [
+          "SELECT p.first_name, p.last_name, r.dorm_room FROM dorm_residents r JOIN persons p ON p.id = r.person_id LEFT JOIN dorm_signouts s ON s.person_id = r.person_id AND '2026-11-07 02:13' BETWEEN s.leave_at AND s.return_at WHERE s.id IS NULL",
+          "SELECT p.first_name, p.last_name, r.dorm_room FROM persons p JOIN dorm_residents r ON r.person_id = p.id WHERE p.id NOT IN (SELECT person_id FROM dorm_signouts WHERE leave_at <= '2026-11-07 02:00' AND return_at >= '2026-11-07 03:00') ORDER BY r.dorm_room"
+        ],
+        "wrong": [
+          "SELECT p.first_name, p.last_name, r.dorm_room FROM dorm_residents r JOIN persons p ON p.id = r.person_id WHERE NOT EXISTS (SELECT 1 FROM dorm_signouts s WHERE s.person_id = r.person_id)"
+        ]
+      },
+      "evidenceOnSuccess": "e4"
+    },
+    {
+      "id": "m5",
+      "title": "Welche nächtliche Note ist besser als jede Note, die der Schüler in diesem Fach vorher hatte?",
+      "output": "Vor- und Nachname, Fach und neue Note (first_name, last_name, subject, new_grade) – nur Änderungen vom 7. November zwischen 00:00 und 06:00 Uhr; verglichen mit allen anderen Noten desselben Schülers im selben Fach",
+      "learningGoals": ["korrelierte Subquery", "MIN"],
+      "expectedResult": {
+        "columns": ["first_name", "last_name", "subject", "new_grade"],
+        "rows": [["Florian", "Pichler", "Mathematik", 2]],
+        "orderMatters": false
+      },
+      "hints": [
+        { "level": 1, "text": "Eine Verbesserung um eine Note kann vorkommen. Verdächtig ist eine Note, die viel besser ist als alles, was der Schüler in diesem Fach je geschafft hat." },
+        { "level": 2, "text": "Alle Noten eines Schülers stehen in grade_entries. In Österreich ist 1 die beste Note – „besser als jede andere“ heißt also: kleiner als das Minimum der anderen." },
+        { "level": 3, "text": "Eine korrelierte Subquery wird für jede Zeile der äußeren Abfrage neu ausgewertet: Bilde darin MIN(grade) über die anderen Einträge (e2.id <> e.id) desselben Schülers im selben Fach." },
+        { "level": 4, "text": "SELECT p.first_name, p.last_name, e.subject, c.new_grade FROM grade_changes c JOIN grade_entries e ON ... JOIN persons p ON ... WHERE c.changed_at >= ... AND c.changed_at < ... AND c.new_grade < (SELECT MIN(e2.grade) FROM grade_entries e2 WHERE e2.student_id = e.student_id AND e2.subject = ... AND e2.id <> e.id);" }
+      ],
+      "solution": "SELECT p.first_name, p.last_name, e.subject, c.new_grade FROM grade_changes c JOIN grade_entries e ON e.id = c.entry_id JOIN persons p ON p.id = e.student_id WHERE c.changed_at >= '2026-11-07' AND c.changed_at < '2026-11-07 06:00' AND c.new_grade < (SELECT MIN(e2.grade) FROM grade_entries e2 WHERE e2.student_id = e.student_id AND e2.subject = e.subject AND e2.id <> e.id)",
+      "testQueries": {
+        "correct": [
+          "SELECT p.first_name, p.last_name, e.subject, c.new_grade FROM grade_changes c JOIN grade_entries e ON e.id = c.entry_id JOIN persons p ON p.id = e.student_id JOIN grade_entries e2 ON e2.student_id = e.student_id AND e2.subject = e.subject AND e2.id <> e.id WHERE c.changed_at >= '2026-11-07' AND c.changed_at < '2026-11-07 06:00' GROUP BY p.first_name, p.last_name, e.subject, c.new_grade HAVING c.new_grade < MIN(e2.grade)",
+          "SELECT p.first_name, p.last_name, e.subject, c.new_grade, c.old_grade FROM grade_changes c JOIN grade_entries e ON e.id = c.entry_id JOIN persons p ON p.id = e.student_id WHERE c.changed_at::date = '2026-11-07' AND NOT EXISTS (SELECT 1 FROM grade_entries e2 WHERE e2.student_id = e.student_id AND e2.subject = e.subject AND e2.id <> e.id AND e2.grade <= c.new_grade)"
+        ],
+        "wrong": [
+          "SELECT p.first_name, p.last_name, e.subject, c.new_grade FROM grade_changes c JOIN grade_entries e ON e.id = c.entry_id JOIN persons p ON p.id = e.student_id WHERE c.changed_at >= '2026-11-07' AND c.changed_at < '2026-11-07 06:00' AND c.new_grade <= (SELECT MIN(e2.grade) FROM grade_entries e2 WHERE e2.student_id = e.student_id AND e2.subject = e.subject)"
+        ]
+      },
+      "evidenceOnSuccess": "e5"
+    }
+  ],
+
+  "evidence": [
+    {
+      "id": "e1",
+      "title": "Drei bessere Noten",
+      "text": "In der Nacht auf Samstag wurden die Noten von Florian Pichler, Elias Haider und Jana Wimmer verbessert – alle drei aus der 4BHIT."
+    },
+    {
+      "id": "e2",
+      "title": "Anmeldung aus dem Schülerheim",
+      "text": "Um 02:13:05 meldete sich das Konto mreiter an – von 10.30.4.37, einer Adresse aus dem WLAN des Schülerheims. Eineinhalb Minuten später wurde die erste Note geändert."
+    },
+    {
+      "id": "e3",
+      "title": "Das Notebook NB-0417",
+      "text": "Um 02:13 Uhr gehörte 10.30.4.37 dem Notebook NB-0417 von Elias Haider. Frau Reiter hatte am Dienstag im Unterricht ihre Noten auf genau diesem Notebook eingetragen."
+    },
+    {
+      "id": "e4",
+      "title": "Wer im Heim war",
+      "text": "Elias Haider war laut Abmeldebuch übers Wochenende zu Hause in Steyr. Im Heim geblieben sind fünf Bewohner – darunter Florian Pichler, der mit Elias das Zimmer H-204 teilt."
+    },
+    {
+      "id": "e5",
+      "title": "Eine Note wie nie zuvor",
+      "text": "Florian Pichler hatte in Mathematik bisher nie besser als eine 4. In der Nacht wurde seine Schularbeit von 5 auf 2 geändert. Bei Elias und Jana entspricht die neue Note dem, was sie schon einmal geschafft haben."
+    }
+  ],
+
+  "conclusion": {
+    "question": "Wer hat sich in der Nacht mit dem Konto von Frau Reiter angemeldet und die Noten geändert?",
+    "options": ["Florian Pichler", "Elias Haider", "Monika Reiter", "Jana Wimmer"],
+    "correct": "Florian Pichler",
+    "requiredEvidence": ["e3", "e4", "e5"],
+    "maxEvidence": 4
+  }
+}

@@ -23,17 +23,21 @@ durchnummeriert. Jede Jira-Story verweist in ihrer Beschreibung auf die zugehör
 | LLM | *(in Sprint 1 festzulegen)*                             |
 | MCP-Server | eigene Implementierung, Pflichtbestandteil laut Konzept |
 
-Java 21, Maven. Das Backend liegt unter `backend/`, Paketwurzel `at.htlwels.sqldetective`.
+Java 21, Maven. Das Backend liegt unter `backend/`, Paketwurzel `at.htlwels.sqldetective`. Der MCP-Server ist
+ein eigenes Maven-Modul unter `mcp-server/` (Paket `at.htlwels.sqldetective.mcp`), eigener Container ohne Port
+nach außen. Protokoll, Tools und Lösungsschutz: `docs/architektur/mcp-tools.md`.
 
 ## Befehle
 
 ```bash
-docker compose up                     # alles starten (beide Datenbanken, Backend, Frontend auf :5173)
+docker compose up                     # alles starten (Datenbanken, Backend, MCP-Server, Frontend auf :5173)
 docker compose restart backend        # Fälle aus cases/ neu laden (jeder Start lädt sie neu)
 docker compose down -v                # Datenbanken zurücksetzen (Init-Skripte laufen neu, Konten weg)
 
-mvn test                              # Backend-Tests inkl. Testcontainers - Docker muss laufen
+mvn test                              # Backend- und MCP-Tests inkl. Testcontainers - Docker muss laufen
+mvn test -Pki-tests                   # nur die Verhaltenstests gegen das echte LLM (GEMINI_API_KEY nötig)
 cd backend && mvn spring-boot:run     # Backend allein starten (Datenbanken müssen laufen)
+cd mcp-server && mvn spring-boot:run  # MCP-Server allein auf :8090 (Backend muss einmal gelaufen sein)
 cd frontend && npm run dev            # Frontend mit Vite, /api geht an localhost:8080
 cd frontend && npm test               # Frontend-Tests (Vitest)
 ```
@@ -67,9 +71,20 @@ Endpunkte:
 | GET | `/api/cases/{id}/tables[/{name}]` | Tabellen des Falls, Aufbau einer Tabelle (aus dem Speicher, nicht aus der DB) |
 | GET/POST | `/api/cases/{id}/evidence[/{eid}]` | Evidence Board, Beweis sichern |
 | GET/POST | `/api/cases/{id}/conclusion` | Finale ansehen, Schlussfolgerung vorlegen (Prüfung nur im Backend) |
+| GET/POST | `/api/cases/{id}/hints` | Hinweise zur offenen Mission, nächste Stufe anfordern (Stufen aus `case.json`) |
+| POST | `/api/cases/{id}/hints/solution` | Komplettlösung nach allen Stufen und 3 Fehlversuchen, Body `{"confirmed": true}` |
+| GET/POST | `/api/cases/{id}/chat` | Chat mit dem KI-Detektiv, Body `{"message"}` (429 `LIMIT`, 503 `KI_UNAVAILABLE`) |
+| POST | `/api/cases/{id}/chat/explain-error` | AI SQL Error Coach: letzte fehlgeschlagene Abfrage erklären (409, wenn sie keinen Fehler hatte) |
+
+KI-Detektiv (Paket `detective`): `DetectiveService` lädt Verlauf und Tageslimit, `GeminiDetectiveModel` spricht
+die Gemini-API über REST an (AE-06), `HttpMcpClient` ruft die Tools des MCP-Servers für genau den angemeldeten
+Spieler und Fall auf (AE-07). Der Systemprompt steht in `backend/src/main/resources/detective/system-prompt.md`.
+Kein automatischer Test ruft das echte LLM auf – API-Tests nutzen `FakeDetective` (eingebunden in `ApiTestBase`).
 
 Spielfortschritt liegt in der Anwendungsdatenbank (`case_progress`, `mission_progress`), Zugriff über
-`game/ProgressRepository`. Öffentliche Antworten sind die Records in `game/CaseDtos` – dort stehen nie
+`game/ProgressRepository`. Schemaänderungen dort nur als Flyway-Migration unter
+`backend/src/main/resources/db/migration/` (AE-11) – `db/app/01_schema.sql` ist Version 1 und bleibt unverändert.
+Jede Spielerabfrage landet in `query_log` (`query/QueryLogRepository`), nie mit Ergebniszeilen. Öffentliche Antworten sind die Records in `game/CaseDtos` – dort stehen nie
 Lösungsfelder.
 
 Anmeldung über Sitzung + CSRF-Cookie (AE-08). Alles außer den offenen Endpunkten und

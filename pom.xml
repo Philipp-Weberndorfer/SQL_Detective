@@ -6,8 +6,8 @@
   jede IDE beim Oeffnen des Projektordners sofort die Struktur, und ein
   "mvn test" in der Wurzel testet alle Module auf einmal.
 
-  Frontend (TypeScript) und MCP-Server haben ihre eigenen Build-Werkzeuge und
-  stehen bewusst nicht hier drin.
+  Das Frontend (TypeScript) hat sein eigenes Build-Werkzeug und steht bewusst
+  nicht hier drin.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -25,6 +25,7 @@
 
     <modules>
         <module>backend</module>
+        <module>mcp-server</module>
     </modules>
 
 </project>

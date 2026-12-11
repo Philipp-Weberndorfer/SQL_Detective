@@ -1,0 +1,31 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: sql-detective-mcp
+
+mcp:
+  # Nur Anfragen mit "Authorization: Bearer <Schluessel>" werden angenommen (AE-07).
+  # Derselbe Wert steht beim Backend. Leer = alle Anfragen werden abgewiesen.
+  shared-secret: ${MCP_SHARED_SECRET:dev-mcp-secret}
+
+  # Ordner mit den Faellen (cases/). Leer = ../cases bzw. cases, je nach Startordner.
+  cases-dir: ${CASES_DIR:}
+
+  # Anwendungsdatenbank: Fortschritt, Abfrageprotokoll, Hinweise.
+  # Eigener Nur-Lese-Benutzer, den das Backend beim Start anlegt (afterMigrate.sql).
+  app-db:
+    url: ${APP_DB_URL:jdbc:postgresql://localhost:5432/sqldetective_app}
+    username: ${MCP_DB_USER:mcp_readonly}
+    password: ${MCP_DB_PASSWORD:mcp_dev}
+
+  # Spieldatenbank: nur fuer den Aufbau der Tabellen (get_case_schema), nie fuer Spieler-SQL.
+  game-db:
+    url: ${GAME_DB_URL:jdbc:postgresql://localhost:5433/sqldetective_game}
+    username: ${GAME_DB_READONLY_USER:game_readonly}
+    password: ${GAME_DB_READONLY_PASSWORD:readonly_dev}
+
+logging:
+  level:
+    at.htlwels.sqldetective.mcp: DEBUG
