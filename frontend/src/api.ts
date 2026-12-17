@@ -39,6 +39,8 @@ export interface ConclusionResult {
   missionsTotal: number;
   evidenceSecured: number;
   evidenceTotal: number;
+  /** Bonus für die richtige Schlussfolgerung, nur beim ersten Lösen */
+  xpEarned?: number;
 }
 
 /** Ergebnis der automatischen Missionsprüfung – verrät bei Fehlversuchen nichts über die Lösung. */
@@ -49,6 +51,8 @@ export interface MissionOutcome {
   allSolved: boolean;
   /** das Beweisstück, das die gelöste Mission freischaltet */
   evidence?: EvidenceView | null;
+  /** XP für diese Abfrage – nur beim ersten Lösen einer Mission, sonst 0 */
+  xpEarned?: number;
 }
 
 export interface QueryResult {

@@ -82,14 +82,19 @@ public final class CaseDtos {
     ) {
     }
 
-    /** Ergebnis der Beweisfuehrung; bei einem Fehlversuch ohne Hinweis auf die richtige Antwort. */
+    /**
+     * Ergebnis der Beweisfuehrung; bei einem Fehlversuch ohne Hinweis auf die richtige Antwort.
+     *
+     * @param xpEarned Bonus fuer die richtige Schlussfolgerung - nur beim ersten Loesen, sonst 0 (SCRUM-61)
+     */
     public record ConclusionResult(
             boolean solved,
             String message,
             int missionsSolved,
             int missionsTotal,
             long evidenceSecured,
-            int evidenceTotal
+            int evidenceTotal,
+            int xpEarned
     ) {
     }
 

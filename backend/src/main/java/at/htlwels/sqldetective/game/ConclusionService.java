@@ -46,7 +46,7 @@ public class ConclusionService {
         Conclusion conclusion = c.definition().conclusion();
 
         if (state.status() == CaseStatus.SOLVED) {
-            return result(userId, c, true, "Diesen Fall hast du schon geloest.");
+            return result(userId, c, true, "Diesen Fall hast du schon geloest.", 0);
         }
         if (!conclusion.options().contains(answer)) {
             throw new RuleException("Bitte waehle eine der vorgegebenen Antworten.");
@@ -61,10 +61,15 @@ public class ConclusionService {
 
         boolean convincing = conclusion.correct().equals(answer) && presented.containsAll(conclusion.requiredEvidence());
         if (!convincing) {
-            return result(userId, c, false, NOT_CONVINCING);
+            return result(userId, c, false, NOT_CONVINCING, 0);
         }
-        progress.markSolved(userId, c.id());
-        return result(userId, c, true, "Fall geloest!");
+        // Bonus fuer die richtige Schlussfolgerung, einmalig (SCRUM-61)
+        int bonus = 0;
+        if (progress.markSolved(userId, c.id())) {
+            bonus = XpRules.CONCLUSION_BONUS;
+            progress.addXp(userId, c.id(), bonus);
+        }
+        return result(userId, c, true, "Fall geloest!", bonus);
     }
 
     private CaseState requireAllMissionsSolved(long userId, LoadedCase c) {
@@ -75,12 +80,12 @@ public class ConclusionService {
         return state;
     }
 
-    private ConclusionResult result(long userId, LoadedCase c, boolean solved, String message) {
+    private ConclusionResult result(long userId, LoadedCase c, boolean solved, String message, int xpEarned) {
         int missionsTotal = c.definition().missions().size();
         int missionsSolved = progressService.state(userId, c).solvedMissions().size();
         long secured = evidence.securedIds(userId, c.id()).size();
         return new ConclusionResult(solved, message, missionsSolved, missionsTotal, secured,
-                c.definition().evidence().size());
+                c.definition().evidence().size(), xpEarned);
     }
 
     private static int maxEvidence(Conclusion conclusion) {

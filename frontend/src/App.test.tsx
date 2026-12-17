@@ -309,6 +309,18 @@ describe('Missionsprüfung', () => {
     await waitFor(() => expect(mocked.caseDetail).toHaveBeenCalledTimes(2));
   });
 
+  it('zeigt die XP für eine gelöste Mission (SCRUM-61)', async () => {
+    mocked.runQuery.mockResolvedValue({
+      ...base,
+      mission: { missionId: 'm1', solved: true, nextMissionId: 'm2', allSolved: false, xpEarned: 100 },
+    });
+    renderAt('/faelle/case-001');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ausführen' }));
+
+    expect(await screen.findByRole('status', { name: 'Mission gelöst' })).toHaveTextContent('+100 XP');
+  });
+
   it('zeigt bei einem Fehlversuch keine Fehlermeldung, nur dass die Mission offen ist', async () => {
     mocked.runQuery.mockResolvedValue({
       ...base,

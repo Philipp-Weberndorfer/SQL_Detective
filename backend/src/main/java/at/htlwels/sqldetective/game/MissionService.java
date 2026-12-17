@@ -43,7 +43,7 @@ public class MissionService {
         }
 
         boolean solved = ResultMatcher.matches(mission.expectedResult(), columns, rows, truncated);
-        progress.recordAttempt(userId, c.id(), mission.id(), solved);
+        boolean firstTime = progress.recordAttempt(userId, c.id(), mission.id(), solved);
         if (!solved) {
             return MissionOutcome.stillOpen(mission.id());
         }
@@ -56,6 +56,13 @@ public class MissionService {
                 .findFirst()
                 .orElse(null);
         progress.setCurrentMission(userId, c.id(), next);
-        return new MissionOutcome(mission.id(), true, next, next == null, EvidenceService.offer(c, mission));
+
+        // XP nur beim ersten Loesen (SCRUM-61)
+        int xp = 0;
+        if (firstTime) {
+            xp = XpRules.missionXp(0);
+            progress.addXp(userId, c.id(), xp);
+        }
+        return new MissionOutcome(mission.id(), true, next, next == null, EvidenceService.offer(c, mission), xp);
     }
 }

@@ -62,16 +62,42 @@ public class ProgressRepository {
                 """, userId, caseId, firstMission);
     }
 
-    /** Zaehlt einen Versuch; eine einmal geloeste Mission bleibt geloest. */
-    public void recordAttempt(long userId, String caseId, String missionId, boolean solved) {
-        jdbc.update("""
+    /**
+     * Zaehlt einen Versuch; eine einmal geloeste Mission bleibt geloest.
+     *
+     * @return true, wenn die Mission mit diesem Versuch zum ersten Mal geloest wurde
+     */
+    public boolean recordAttempt(long userId, String caseId, String missionId, boolean solved) {
+        // prev sieht den Stand vor dem INSERT - so ist "zum ersten Mal geloest" eindeutig
+        Boolean firstTime = jdbc.queryForObject("""
+                WITH prev AS (
+                    SELECT solved FROM mission_progress WHERE user_id = ? AND case_id = ? AND mission_id = ?
+                )
                 INSERT INTO mission_progress (user_id, case_id, mission_id, solved, attempts, solved_at)
                 VALUES (?, ?, ?, ?, 1, CASE WHEN ? THEN NOW() END)
                 ON CONFLICT (user_id, case_id, mission_id) DO UPDATE SET
                     attempts  = mission_progress.attempts + 1,
                     solved    = mission_progress.solved OR EXCLUDED.solved,
                     solved_at = COALESCE(mission_progress.solved_at, EXCLUDED.solved_at)
-                """, userId, caseId, missionId, solved, solved);
+                RETURNING mission_progress.solved AND NOT COALESCE((SELECT solved FROM prev), FALSE)
+                """, Boolean.class, userId, caseId, missionId, userId, caseId, missionId, solved, solved);
+        return Boolean.TRUE.equals(firstTime);
+    }
+
+    /**
+     * Schreibt XP gut - im Fall (case_progress.xp_earned) und beim Spieler (users.xp),
+     * in einer Anweisung.
+     *
+     * @return die XP des Spielers danach
+     */
+    public int addXp(long userId, String caseId, int xp) {
+        Integer total = jdbc.queryForObject("""
+                WITH fall AS (
+                    UPDATE case_progress SET xp_earned = xp_earned + ? WHERE user_id = ? AND case_id = ?
+                )
+                UPDATE users SET xp = xp + ? WHERE id = ? RETURNING xp
+                """, Integer.class, xp, userId, caseId, xp, userId);
+        return total == null ? 0 : total;
     }
 
     /** null = alle Missionen geloest. */
@@ -82,10 +108,11 @@ public class ProgressRepository {
                 """, missionId, userId, caseId);
     }
 
-    public void markSolved(long userId, String caseId) {
-        jdbc.update("""
+    /** @return true, wenn der Fall damit zum ersten Mal geloest wurde */
+    public boolean markSolved(long userId, String caseId) {
+        return jdbc.update("""
                 UPDATE case_progress SET status = 'SOLVED', current_mission = NULL, solved_at = NOW(), updated_at = NOW()
-                WHERE user_id = ? AND case_id = ?
-                """, userId, caseId);
+                WHERE user_id = ? AND case_id = ? AND status <> 'SOLVED'
+                """, userId, caseId) == 1;
     }
 }
