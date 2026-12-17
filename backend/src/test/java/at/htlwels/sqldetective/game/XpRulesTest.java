@@ -36,4 +36,45 @@ class XpRulesTest {
     void conclusionBonus() {
         assertThat(XpRules.CONCLUSION_BONUS).isEqualTo(50);
     }
+
+    // ------------------------------------------------------------ SCRUM-75
+
+    @ParameterizedTest(name = "{0} XP -> Level {1}")
+    @CsvSource({
+            "0, 1",
+            "149, 1",
+            "150, 2",
+            "599, 4",
+            "600, 5",
+            "1349, 9",
+            "1350, 10",
+            "2849, 19",
+            "2850, 20",
+            "99999, 20",
+            "-5, 1"
+    })
+    @DisplayName("Level = 1 + abgerundet(XP / 150), hoechstens 20")
+    void levelFromXp(int xp, int level) {
+        assertThat(XpRules.level(xp)).isEqualTo(level);
+    }
+
+    @Test
+    @DisplayName("Grenzen des aktuellen und des naechsten Levels")
+    void levelBounds() {
+        assertThat(XpRules.levelStartXp(1)).isZero();
+        assertThat(XpRules.nextLevelXp(1)).isEqualTo(150);
+        assertThat(XpRules.levelStartXp(5)).isEqualTo(600);
+        assertThat(XpRules.nextLevelXp(5)).isEqualTo(750);
+        assertThat(XpRules.levelStartXp(20)).isEqualTo(2850);
+        assertThat(XpRules.nextLevelXp(20)).isNull();
+    }
+
+    @Test
+    @DisplayName("Ein Levelaufstieg wird nur gemeldet, wenn sich das Level aendert")
+    void levelUp() {
+        assertThat(XpRules.levelUp(100, 200)).isEqualTo(2);
+        assertThat(XpRules.levelUp(0, 100)).isNull();
+        assertThat(XpRules.levelUp(2800, 2900)).isEqualTo(20);
+        assertThat(XpRules.levelUp(2900, 3000)).isNull();
+    }
 }

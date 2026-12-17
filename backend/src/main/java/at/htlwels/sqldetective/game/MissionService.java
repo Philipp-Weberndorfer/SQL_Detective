@@ -59,6 +59,7 @@ public class MissionService {
 
         // XP nur beim ersten Loesen (SCRUM-61), weniger nach Hinweisen (SCRUM-62)
         int xp = 0;
+        Integer newLevel = null;
         if (firstTime) {
             int maxHintLevel = progress.findMissions(userId, c.id()).stream()
                     .filter(m -> m.missionId().equals(mission.id()))
@@ -66,8 +67,10 @@ public class MissionService {
                     .findFirst()
                     .orElse(0);
             xp = XpRules.missionXp(maxHintLevel);
-            progress.addXp(userId, c.id(), xp);
+            int total = progress.addXp(userId, c.id(), xp);
+            newLevel = XpRules.levelUp(total - xp, total);
         }
-        return new MissionOutcome(mission.id(), true, next, next == null, EvidenceService.offer(c, mission), xp);
+        return new MissionOutcome(mission.id(), true, next, next == null, EvidenceService.offer(c, mission), xp,
+                newLevel);
     }
 }

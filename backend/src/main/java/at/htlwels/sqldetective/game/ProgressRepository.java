@@ -88,7 +88,7 @@ public class ProgressRepository {
 
     /**
      * Schreibt XP gut - im Fall (case_progress.xp_earned) und beim Spieler (users.xp),
-     * in einer Anweisung.
+     * in einer Anweisung. users.level wird dabei aus den XP neu berechnet (SCRUM-75).
      *
      * @return die XP des Spielers danach
      */
@@ -97,8 +97,10 @@ public class ProgressRepository {
                 WITH fall AS (
                     UPDATE case_progress SET xp_earned = xp_earned + ? WHERE user_id = ? AND case_id = ?
                 )
-                UPDATE users SET xp = xp + ? WHERE id = ? RETURNING xp
-                """, Integer.class, xp, userId, caseId, xp, userId);
+                UPDATE users SET xp = xp + ?, level = LEAST(%d, 1 + (xp + ?) / %d)
+                WHERE id = ? RETURNING xp
+                """.formatted(XpRules.MAX_LEVEL, XpRules.XP_PER_LEVEL),
+                Integer.class, xp, userId, caseId, xp, xp, userId);
         return total == null ? 0 : total;
     }
 

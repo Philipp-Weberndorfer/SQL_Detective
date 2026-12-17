@@ -66,6 +66,7 @@ Endpunkte:
 | POST | `/api/auth/register`, `/api/auth/login` | Konto anlegen, anmelden (offen) |
 | POST | `/api/auth/logout` · GET `/api/auth/me` | abmelden, aktueller Benutzer |
 | POST | `/api/queries` | Spielerabfrage ausführen, Body `{"caseId": "case-001", "sql": "SELECT ..."}` |
+| GET | `/api/me/summary` | XP, Level und gelöste Fälle des Spielers (Regeln in `game/XpRules`) |
 | GET | `/api/cases` | Fallübersicht |
 | GET | `/api/cases/{id}` · POST `/api/cases/{id}/start` | Fall mit Fortschritt des Spielers, Fall beginnen |
 | GET | `/api/cases/{id}/tables[/{name}]` | Tabellen des Falls, Aufbau einer Tabelle (aus dem Speicher, nicht aus der DB) |

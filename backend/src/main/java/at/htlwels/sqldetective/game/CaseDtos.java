@@ -86,6 +86,7 @@ public final class CaseDtos {
      * Ergebnis der Beweisfuehrung; bei einem Fehlversuch ohne Hinweis auf die richtige Antwort.
      *
      * @param xpEarned Bonus fuer die richtige Schlussfolgerung - nur beim ersten Loesen, sonst 0 (SCRUM-61)
+     * @param newLevel das neue Level, wenn der Bonus zu einem Aufstieg gefuehrt hat, sonst null (SCRUM-75)
      */
     public record ConclusionResult(
             boolean solved,
@@ -94,7 +95,8 @@ public final class CaseDtos {
             int missionsTotal,
             long evidenceSecured,
             int evidenceTotal,
-            int xpEarned
+            int xpEarned,
+            Integer newLevel
     ) {
     }
 

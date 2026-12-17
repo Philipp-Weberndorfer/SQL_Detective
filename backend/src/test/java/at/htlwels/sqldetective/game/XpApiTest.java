@@ -192,6 +192,7 @@ class XpApiTest extends ApiTestBase {
         runMigrationV6();
         assertThat(caseXpOf(p)).isEqualTo(75 + 100 + 50);
         assertThat(xpOf(p)).isEqualTo(225);
+        assertThat(appDb.queryForObject("SELECT level FROM users WHERE id = ?", Integer.class, id)).isEqualTo(2);
 
         // ein zweiter Lauf aendert nichts
         runMigrationV6();
@@ -206,6 +207,64 @@ class XpApiTest extends ApiTestBase {
         try (Connection c = appDataSource.getConnection()) {
             ScriptUtils.executeSqlScript(c, new ClassPathResource("db/migration/V6__xp_nachtragen.sql"));
         }
+    }
+
+    // ------------------------------------------------------------ SCRUM-75
+
+    int levelOf(Player p) {
+        return appDb.queryForObject("SELECT level FROM users WHERE username = ?", Integer.class, p.name());
+    }
+
+    @Test
+    @DisplayName("SCRUM-75: Bei 150 XP steigt der Spieler auf Level 2, die Rueckmeldung meldet es einmal")
+    void levelUpIsReported() throws Exception {
+        Player p = newPlayer();
+        query(p, M1)
+                .andExpect(jsonPath("$.mission.xpEarned").value(100))
+                .andExpect(jsonPath("$.mission.newLevel").value(nullValue()));
+        assertThat(levelOf(p)).isEqualTo(1);
+
+        query(p, M2)
+                .andExpect(jsonPath("$.mission.xpEarned").value(100))
+                .andExpect(jsonPath("$.mission.newLevel").value(2));
+        assertThat(levelOf(p)).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("SCRUM-75: /api/me/summary liefert XP, Level, Grenzen und geloeste Faelle")
+    void summaryOfAPlayer() throws Exception {
+        Player p = newPlayer();
+        query(p, M1);
+        query(p, M2);
+        mvc.perform(post("/api/cases/" + CASE + "/evidence/e2").with(csrf()).session(p.session()))
+                .andExpect(status().isOk());
+        conclude(p, "Clara").andExpect(jsonPath("$.solved").value(true));
+
+        mvc.perform(get("/api/me/summary").session(p.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value(p.name()))
+                .andExpect(jsonPath("$.memberSince").exists())
+                .andExpect(jsonPath("$.xp").value(250))
+                .andExpect(jsonPath("$.level").value(2))
+                .andExpect(jsonPath("$.levelStartXp").value(150))
+                .andExpect(jsonPath("$.nextLevelXp").value(300))
+                .andExpect(jsonPath("$.solvedCases[0].caseId").value(CASE))
+                .andExpect(jsonPath("$.solvedCases[0].number").value("900"))
+                .andExpect(jsonPath("$.solvedCases[0].xp").value(250))
+                .andExpect(jsonPath("$.solvedCases[0].solvedAt").exists())
+                .andExpect(jsonPath("$.casesTotal").isNumber());
+    }
+
+    @Test
+    @DisplayName("SCRUM-75: Ein neuer Spieler steht auf Level 1 ohne geloeste Faelle; ohne Anmeldung 401")
+    void summaryOfANewPlayer() throws Exception {
+        Player p = newPlayer();
+        mvc.perform(get("/api/me/summary").session(p.session()))
+                .andExpect(jsonPath("$.xp").value(0))
+                .andExpect(jsonPath("$.level").value(1))
+                .andExpect(jsonPath("$.nextLevelXp").value(150))
+                .andExpect(jsonPath("$.solvedCases.length()").value(0));
+        mvc.perform(get("/api/me/summary")).andExpect(status().isUnauthorized());
     }
 
     @Test

@@ -62,6 +62,7 @@ export default function ConclusionPanel({ caseId, selectedEvidence, onMaxEvidenc
           {result.evidenceTotal} Beweisen gesichert
         </p>
         {!!result.xpEarned && <p className="xp-gain">+{result.xpEarned} XP für die Schlussfolgerung</p>}
+        {result.newLevel != null && <p className="xp-gain">Level {result.newLevel} erreicht!</p>}
       </section>
     );
   }

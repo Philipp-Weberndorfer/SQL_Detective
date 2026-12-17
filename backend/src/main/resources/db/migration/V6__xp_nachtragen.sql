@@ -20,3 +20,6 @@ SET xp_earned = COALESCE((
 
 UPDATE users u
 SET xp = COALESCE((SELECT SUM(cp.xp_earned) FROM case_progress cp WHERE cp.user_id = u.id), 0);
+
+-- SCRUM-75: Level = 1 + abgerundet(XP / 150), hoechstens 20 - wie XpRules.level
+UPDATE users SET level = LEAST(20, 1 + xp / 150);

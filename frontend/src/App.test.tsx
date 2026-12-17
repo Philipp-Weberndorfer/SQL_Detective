@@ -321,6 +321,18 @@ describe('Missionsprüfung', () => {
     expect(await screen.findByRole('status', { name: 'Mission gelöst' })).toHaveTextContent('+100 XP');
   });
 
+  it('meldet einen Levelaufstieg (SCRUM-75)', async () => {
+    mocked.runQuery.mockResolvedValue({
+      ...base,
+      mission: { missionId: 'm1', solved: true, nextMissionId: 'm2', allSolved: false, xpEarned: 100, newLevel: 2 },
+    });
+    renderAt('/faelle/case-001');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ausführen' }));
+
+    expect(await screen.findByRole('status', { name: 'Mission gelöst' })).toHaveTextContent('Level 2 erreicht!');
+  });
+
   it('zeigt bei einem Fehlversuch keine Fehlermeldung, nur dass die Mission offen ist', async () => {
     mocked.runQuery.mockResolvedValue({
       ...base,

@@ -41,6 +41,8 @@ export interface ConclusionResult {
   evidenceTotal: number;
   /** Bonus für die richtige Schlussfolgerung, nur beim ersten Lösen */
   xpEarned?: number;
+  /** das neue Level, wenn der Bonus zu einem Aufstieg geführt hat */
+  newLevel?: number | null;
 }
 
 /** Ergebnis der automatischen Missionsprüfung – verrät bei Fehlversuchen nichts über die Lösung. */
@@ -53,6 +55,23 @@ export interface MissionOutcome {
   evidence?: EvidenceView | null;
   /** XP für diese Abfrage – nur beim ersten Lösen einer Mission, sonst 0 */
   xpEarned?: number;
+  /** das neue Level, wenn der Spieler damit aufgestiegen ist */
+  newLevel?: number | null;
+}
+
+/** XP, Level und gelöste Fälle des angemeldeten Spielers (GET /api/me/summary). */
+export interface PlayerSummary {
+  username: string;
+  displayName: string | null;
+  memberSince: string;
+  xp: number;
+  level: number;
+  /** ab so vielen XP gilt das aktuelle Level */
+  levelStartXp: number;
+  /** ab so vielen XP beginnt das nächste Level, null auf dem höchsten */
+  nextLevelXp: number | null;
+  solvedCases: { caseId: string; number: string; title: string; solvedAt: string | null; xp: number }[];
+  casesTotal: number;
 }
 
 export interface QueryResult {
@@ -229,6 +248,7 @@ async function request<T>(method: string, path: string, body?: unknown, retried 
 
 export const api = {
   me: () => request<User>('GET', '/api/auth/me'),
+  summary: () => request<PlayerSummary>('GET', '/api/me/summary'),
   login: (username: string, password: string) => request<User>('POST', '/api/auth/login', { username, password }),
   register: (username: string, email: string, password: string) =>
     request<User>('POST', '/api/auth/register', { username, email, password }),
