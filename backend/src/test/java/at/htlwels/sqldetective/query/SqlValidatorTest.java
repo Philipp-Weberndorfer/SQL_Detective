@@ -156,6 +156,42 @@ class SqlValidatorTest {
         assertThrows(InvalidQueryException.class, () -> validator.validate(sql, "case_001"));
     }
 
+    // ----------------------------- Systemtabellen und -funktionen (SCRUM-51)
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "SELECT * FROM pg_catalog.pg_tables",
+            "SELECT * FROM pg_tables",
+            "SELECT relname FROM pg_class",
+            "SELECT * FROM \"pg_catalog\".\"pg_namespace\"",
+            "SELECT table_name FROM information_schema.tables",
+            "SELECT * FROM INFORMATION_SCHEMA.COLUMNS",
+            "SELECT query_to_xml('SELECT * FROM case_900.suspects', true, false, '')",
+            "SELECT table_to_xml('case_900.suspects', true, false, '')",
+            "SELECT Query_To_Xml_And_XmlSchema('SELECT 1', true, false, '')",
+            "SELECT cursor_to_xml('c', 1, false, false, '')",
+            "SELECT pg_read_file('/etc/passwd')",
+            "SELECT lo_import('/etc/passwd')",
+            "SELECT * FROM persons WHERE EXISTS (SELECT 1 FROM pg_roles)"
+    })
+    @DisplayName("Systemtabellen und Funktionen, die SQL aus Text ausfuehren, werden abgewiesen")
+    void blocksSystemAccess(String sql) {
+        assertThrows(InvalidQueryException.class, () -> validator.validate(sql, "case_001"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "SELECT pg_sleep(1)",
+            "SELECT pg_typeof(id) FROM persons",
+            "SELECT 'pg_catalog' AS nur_text",
+            "SELECT * FROM persons -- information_schema",
+            "SELECT first_name AS page_name FROM persons"
+    })
+    @DisplayName("Harmlose Funktionen und Systemnamen in Texten bleiben erlaubt")
+    void allowsHarmlessSystemWords(String sql) {
+        assertDoesNotThrow(() -> validator.validate(sql, "case_001"));
+    }
+
     // ------------------------------------------- Hilfsmethode neutralise()
 
     @Test

@@ -101,10 +101,42 @@ public class CaseLoader {
                     log.error("Fall {} wird uebersprungen: {}", folder.getFileName(), e.getMessage());
                 }
             }
+            revokeSqlFromTextFunctions(conn);
         } catch (SQLException e) {
             throw new IllegalStateException("Spieldatenbank nicht erreichbar - Faelle koennen nicht geladen werden", e);
         }
         return loaded;
+    }
+
+    /**
+     * Funktionen, die SQL aus einer Zeichenkette ausfuehren (query_to_xml und
+     * Verwandte), duerfen nur noch Superuser aufrufen (SCRUM-51, F115). Sonst
+     * koennte game_readonly ueber sie die Tabellen anderer Faelle lesen - der
+     * Validator in der Anwendung ist die erste Schicht, das hier die zweite.
+     *
+     * Laeuft bei jedem Start, wirkt also auch auf bestehenden Datenbanken ohne
+     * "docker compose down -v". Ohne Superuser-Rechte bleibt es bei einer Warnung.
+     */
+    void revokeSqlFromTextFunctions(Connection conn) {
+        try (Statement s = conn.createStatement()) {
+            s.execute("""
+                    DO $$
+                    DECLARE f regprocedure;
+                    BEGIN
+                        FOR f IN
+                            SELECT p.oid::regprocedure FROM pg_proc p
+                            JOIN pg_namespace n ON n.oid = p.pronamespace
+                            WHERE n.nspname = 'pg_catalog'
+                              AND p.proname ~ '^(query|table|cursor|schema|database)_to_xml(schema|_and_xmlschema)?$'
+                        LOOP
+                            EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
+                        END LOOP;
+                    END
+                    $$""");
+            log.info("Systemfunktionen, die SQL aus Text ausfuehren, sind fuer {} gesperrt", readonlyUser);
+        } catch (SQLException e) {
+            log.warn("Systemfunktionen konnten nicht gesperrt werden (Superuser noetig): {}", e.getMessage());
+        }
     }
 
     /** Liest und prueft case.json, ohne die Datenbank anzufassen. */
