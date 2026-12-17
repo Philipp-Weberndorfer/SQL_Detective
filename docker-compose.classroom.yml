@@ -1,0 +1,49 @@
+# SQL Detective - Klassenraum-Betrieb (eine Schulklasse spielt im Browser)
+#
+# Ergaenzt docker-compose.yml, ersetzt sie nicht. Immer zusammen mit ihr und der
+# eigenen Umgebungsdatei .env.classroom starten, Anleitung: docs/klassenraum.md
+#
+#   docker compose --env-file .env.classroom -f docker-compose.yml -f docker-compose.classroom.yml up -d --build
+#
+# Unterschiede zur Entwicklungsumgebung:
+# - Eigener Projektname, eigene Container und Volumes: Ein "docker compose down -v"
+#   in der Entwicklung loescht die Konten der Klasse nicht.
+# - Von aussen erreichbar ist NUR das Frontend. Die Datenbanken und das Backend
+#   bekommen keinen Port - sonst koennte sich jeder im Schulnetz direkt mit der
+#   Anwendungsdatenbank verbinden und alle Schutzschichten umgehen. nginx im
+#   Frontend erreicht das Backend weiterhin ueber das Compose-Netz.
+# - Der KI-Detektiv ist aus, solange kein Schluessel der Schule eingetragen ist.
+#   Der Gemini-Schluessel aus der Entwicklung (GEMINI_API_KEY) wird hier nie
+#   verwendet: Das Gratiskontingent ist fuer Schueler nicht zulaessig (AE-06).
+# - Die Container starten nach einem Neustart des Rechners von selbst wieder.
+#
+# "!reset" entfernt die Ports aus docker-compose.yml (Docker Compose ab 2.24).
+
+name: sqld-klassenraum
+
+services:
+
+  app-db:
+    container_name: sqld-klassenraum-app-db
+    ports: !reset []
+    restart: unless-stopped
+
+  game-db:
+    container_name: sqld-klassenraum-game-db
+    ports: !reset []
+    restart: unless-stopped
+
+  backend:
+    container_name: sqld-klassenraum-backend
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      GEMINI_API_KEY: ${CLASSROOM_GEMINI_API_KEY:-}
+
+  frontend:
+    container_name: sqld-klassenraum-frontend
+    restart: unless-stopped
+
+  mcp-server:
+    container_name: sqld-klassenraum-mcp
+    restart: unless-stopped

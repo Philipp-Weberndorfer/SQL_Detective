@@ -1,6 +1,7 @@
 # Geheimnisse - niemals committen
 .env
 .env.local
+.env.classroom
 *.key
 *.pem
 

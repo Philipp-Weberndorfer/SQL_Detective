@@ -65,6 +65,10 @@ beginnen will, setzt so zurück – dabei gehen alle Konten und Spielstände ver
 docker compose down -v && docker compose up
 ```
 
+**Mit einer Schulklasse ausprobieren.** Dafür gibt es eine eigene Konfiguration (`docker-compose.classroom.yml`,
+Umgebung `.env.classroom`): nur das Frontend ist im Netz erreichbar, die Datenbanken nicht, und der KI-Detektiv
+ist aus. Anleitung für Lehrkräfte: [`docs/klassenraum.md`](docs/klassenraum.md).
+
 ## Tests
 
 ```bash
