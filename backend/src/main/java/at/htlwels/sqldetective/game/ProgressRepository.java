@@ -20,7 +20,8 @@ public class ProgressRepository {
     public record CaseProgress(String caseId, CaseStatus status, String currentMission) {
     }
 
-    public record MissionProgress(String missionId, boolean solved, int attempts) {
+    /** @param maxHintLevel hoechste angeforderte Hinweisstufe, 5 = Komplettloesung (SCRUM-62) */
+    public record MissionProgress(String missionId, boolean solved, int attempts, int maxHintLevel) {
     }
 
     private static final RowMapper<CaseProgress> CASE_MAPPER = (rs, i) -> new CaseProgress(
@@ -31,7 +32,8 @@ public class ProgressRepository {
     private static final RowMapper<MissionProgress> MISSION_MAPPER = (rs, i) -> new MissionProgress(
             rs.getString("mission_id"),
             rs.getBoolean("solved"),
-            rs.getInt("attempts"));
+            rs.getInt("attempts"),
+            rs.getInt("max_hint_level"));
 
     private final JdbcTemplate jdbc;
 

@@ -137,6 +137,12 @@ export interface HintState {
   requiredFailedAttempts: number;
   solutionAvailable: boolean;
   revealedSolution: string | null;
+  /** so viele XP bringt die Mission mit den bisherigen Hinweisen noch */
+  xpNow?: number;
+  /** so viele XP nach dem nächsten Hinweis, null wenn es keinen mehr gibt */
+  xpAfterNext?: number | null;
+  /** so viele XP nach der Komplettlösung */
+  xpWithSolution?: number;
 }
 
 /** Eine Nachricht im Chat mit dem KI-Detektiv. */

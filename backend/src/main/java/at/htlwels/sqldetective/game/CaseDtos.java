@@ -116,6 +116,9 @@ public final class CaseDtos {
      * @param failedAttempts   Fehlversuche bei dieser Mission
      * @param solutionAvailable true, wenn die Komplettloesung jetzt angefordert werden darf (F62)
      * @param revealedSolution die Komplettloesung - nur, wenn der Spieler sie schon angefordert hat
+     * @param xpNow            so viele XP bringt die Mission mit den bisherigen Hinweisen noch (SCRUM-62)
+     * @param xpAfterNext      so viele XP nach dem naechsten Hinweis, null wenn es keinen mehr gibt
+     * @param xpWithSolution   so viele XP nach der Komplettloesung
      */
     public record HintState(
             String missionId,
@@ -126,7 +129,10 @@ public final class CaseDtos {
             int failedAttempts,
             int requiredFailedAttempts,
             boolean solutionAvailable,
-            String revealedSolution
+            String revealedSolution,
+            int xpNow,
+            Integer xpAfterNext,
+            int xpWithSolution
     ) {
     }
 

@@ -714,6 +714,17 @@ describe('Hinweisstufen', () => {
     confirm.mockRestore();
   });
 
+  it('zeigt, wie viele XP die Mission noch bringt und wie viele nach dem nächsten Hinweis (SCRUM-62)', async () => {
+    mocked.hints.mockResolvedValue({ ...noHints, xpNow: 100, xpAfterNext: 90, xpWithSolution: 20 });
+    renderAt('/faelle/case-001');
+
+    const panel = await screen.findByRole('region', { name: 'Hinweise' });
+    expect(await within(panel).findByText('Diese Mission bringt dir noch 100 XP.')).toBeInTheDocument();
+    expect(
+      within(panel).getByRole('button', { name: 'Hinweis anfordern: Denkanstoß – danach noch 90 XP' }),
+    ).toBeInTheDocument();
+  });
+
   it('lädt den Stand nach jeder Abfrage neu, weil Fehlversuche zählen', async () => {
     mocked.runQuery.mockResolvedValue({
       columns: ['x'],

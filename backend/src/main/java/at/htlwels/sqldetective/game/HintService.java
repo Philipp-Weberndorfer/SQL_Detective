@@ -48,7 +48,8 @@ public class HintService {
         CaseState state = progressService.state(userId, c);
         Mission mission = openMission(c, state);
         if (mission == null) {
-            return new HintState(null, null, List.of(), 0, null, 0, REQUIRED_FAILED_ATTEMPTS, false, null);
+            return new HintState(null, null, List.of(), 0, null, 0, REQUIRED_FAILED_ATTEMPTS, false, null,
+                    0, null, 0);
         }
         return stateFor(userId, c, mission);
     }
@@ -103,6 +104,7 @@ public class HintService {
                 .findFirst()
                 .orElse(0);
         boolean revealed = received.contains(SOLUTION_LEVEL);
+        int maxReceived = received.stream().mapToInt(Integer::intValue).max().orElse(0);
 
         return new HintState(
                 mission.id(),
@@ -113,7 +115,10 @@ public class HintService {
                 failed,
                 REQUIRED_FAILED_ATTEMPTS,
                 !revealed && nextLevel == null && failed >= REQUIRED_FAILED_ATTEMPTS,
-                revealed ? mission.solution() : null);
+                revealed ? mission.solution() : null,
+                XpRules.missionXp(maxReceived),
+                nextLevel == null ? null : XpRules.missionXp(nextLevel),
+                XpRules.missionXp(SOLUTION_LEVEL));
     }
 
     private Mission requireOpenMission(long userId, LoadedCase c) {
