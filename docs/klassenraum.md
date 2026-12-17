@@ -3,6 +3,8 @@
 Diese Anleitung richtet SQL Detective auf **einem** Rechner im Schulnetz ein. Die Schülerinnen und Schüler
 brauchen nichts zu installieren: Sie öffnen das Spiel im Browser, legen ein Konto an und lösen die Fälle.
 
+Sie müssen im HTLW-Schule Wlan sein (im anderen funktioniert der Zugriff (ping) auf andere Rechner im Netz nicht)
+
 ```
 Schüler-PCs (Browser)  ──►  http://<IP-des-Rechners>:5173  ──►  Rechner mit Docker
                                                                (Frontend, Backend, 2 Datenbanken, MCP-Server)
