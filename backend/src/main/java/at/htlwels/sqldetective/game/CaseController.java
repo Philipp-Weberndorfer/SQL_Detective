@@ -15,6 +15,9 @@ import at.htlwels.sqldetective.cases.CaseModel.TableInfo;
 import at.htlwels.sqldetective.game.ProgressRepository.CaseProgress;
 import at.htlwels.sqldetective.game.ProgressService.CaseState;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Faelle aus Sicht des angemeldeten Spielers. Jede Antwort enthaelt nur die
@@ -55,6 +59,27 @@ public class CaseController {
                         c.definition().focus(),
                         progress.status(rows, c.id())))
                 .toList();
+    }
+
+    @GetMapping("/last")
+    @Operation(summary = "Zuletzt bearbeiteter Fall in Arbeit (SCRUM-35)",
+            description = "Der Fall IN_PROGRESS mit der juengsten Aktivitaet - letzte Abfrage oder Missionsaenderung. "
+                    + "Geloeste Faelle werden nicht angeboten.")
+    @ApiResponse(responseCode = "200", description = "Der Fall zum Weiterspielen")
+    @ApiResponse(responseCode = "204", description = "Kein Fall in Arbeit", content = @Content)
+    public ResponseEntity<CaseSummary> last(Authentication auth) {
+        return progress.casesInProgressByActivity(userId(auth)).stream()
+                .map(cases::find)
+                .flatMap(Optional::stream)
+                .findFirst()
+                .map(c -> ResponseEntity.ok(new CaseSummary(
+                        c.id(),
+                        number(c),
+                        c.definition().title(),
+                        c.definition().difficulty(),
+                        c.definition().focus(),
+                        CaseStatus.IN_PROGRESS)))
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @GetMapping("/{caseId}")

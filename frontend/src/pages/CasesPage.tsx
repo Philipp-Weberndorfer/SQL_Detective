@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ApiError, api, type CaseSummary } from '../api';
 import { useAuth } from '../auth';
 import CaseStatusBadge from '../components/case/CaseStatusBadge';
+import ContinueLink, { useLastCase } from '../components/case/ContinueLink';
 import Difficulty from '../components/case/Difficulty';
 
 /** Alle Fälle mit Nummer, Titel, Schwierigkeit und SQL-Schwerpunkt (F09). */
@@ -10,6 +11,7 @@ export default function CasesPage() {
   const { sessionExpired } = useAuth();
   const [cases, setCases] = useState<CaseSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const lastCase = useLastCase();
 
   useEffect(() => {
     api
@@ -28,6 +30,11 @@ export default function CasesPage() {
     <section className="cases-page">
       <h1>Fälle</h1>
       <p className="muted">Wähle einen Fall. Jeder Fall trainiert andere SQL-Themen.</p>
+      {lastCase && (
+        <p className="continue-row">
+          <ContinueLink lastCase={lastCase} />
+        </p>
+      )}
 
       {error && (
         <p className="error-box" role="alert">

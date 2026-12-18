@@ -164,6 +164,24 @@ input {
   margin-top: 1.5rem;
 }
 
+/* Weiterspielen (SCRUM-35): Knopf mit Fallnummer und Titel darunter */
+.continue-link {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.continue-case {
+  font-size: 0.85rem;
+  font-weight: normal;
+  opacity: 0.85;
+}
+
+.continue-row {
+  margin: 1rem 0 0;
+}
+
 /* ------------------------------------------------------------- Fälle */
 
 .case-list {
@@ -717,6 +735,122 @@ button.small {
 .chat-limit {
   margin: 0.3rem 0 0;
   font-size: 0.78rem;
+}
+
+/* ---------------------------------------------------------- Notizbuch */
+
+/* nur für Screenreader sichtbar */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Knopf, der wie ein Link aussieht - für Nebenaktionen wie „Löschen“ */
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.notebook-form textarea {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.9rem;
+  resize: vertical;
+}
+
+.notebook-actions,
+.note-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.note-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.note {
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+.note-text {
+  margin: 0 0 0.3rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+
+/* SCRUM-54: Notiz mit Abfrage und kleiner Ergebnistabelle */
+.note-linked {
+  margin: 0 0 0.3rem;
+}
+
+.note-query {
+  margin: 0 0 0.3rem;
+  padding: 0.35rem 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note-result table {
+  font-size: 0.78rem;
+}
+
+.note-result p {
+  margin: 0.2rem 0;
+  font-size: 0.78rem;
+}
+
+.save-note {
+  margin: 0.5rem 0 0;
+}
+
+.save-note-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 480px;
+  font-size: 0.9rem;
+}
+
+.save-note-form input {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.save-note-actions {
+  display: flex;
+  gap: 0.5rem;
 }
 
 /* ------------------------------------------------- AI SQL Error Coach */

@@ -6,6 +6,8 @@ import at.htlwels.sqldetective.detective.ChatLimitException;
 import at.htlwels.sqldetective.detective.KiUnavailableException;
 import at.htlwels.sqldetective.game.RuleException;
 import at.htlwels.sqldetective.game.TableNotFoundException;
+import at.htlwels.sqldetective.notes.InvalidNoteException;
+import at.htlwels.sqldetective.notes.NoteNotFoundException;
 import at.htlwels.sqldetective.query.InvalidQueryException;
 import at.htlwels.sqldetective.query.QueryTimeoutException;
 import at.htlwels.sqldetective.query.SqlExecutionException;
@@ -34,8 +36,8 @@ public class ApiExceptionHandler {
 
     // ------------------------------------------------------------ Abfragen
 
-    @ExceptionHandler(InvalidQueryException.class)
-    public ResponseEntity<ApiError> onInvalidQuery(InvalidQueryException e) {
+    @ExceptionHandler({InvalidQueryException.class, InvalidNoteException.class})
+    public ResponseEntity<ApiError> onInvalidInput(RuntimeException e) {
         return error(HttpStatus.BAD_REQUEST, e.getMessage(), "VALIDATION");
     }
 
@@ -51,7 +53,7 @@ public class ApiExceptionHandler {
 
     // -------------------------------------------------------------- Faelle
 
-    @ExceptionHandler({CaseNotFoundException.class, TableNotFoundException.class})
+    @ExceptionHandler({CaseNotFoundException.class, TableNotFoundException.class, NoteNotFoundException.class})
     public ResponseEntity<ApiError> onNotFound(RuntimeException e) {
         return error(HttpStatus.NOT_FOUND, e.getMessage(), "NOT_FOUND");
     }

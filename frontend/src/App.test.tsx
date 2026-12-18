@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { ApiError, api, type CaseDetail, type CaseSummary, type HintState, type QueryResult } from './api';
 import App from './App';
 import { AuthProvider } from './auth';
+import { draftKey } from './draft';
 
 vi.mock('./api', async (importOriginal) => {
   const original = await importOriginal<typeof import('./api')>();
@@ -16,6 +17,7 @@ vi.mock('./api', async (importOriginal) => {
       logout: vi.fn(),
       runQuery: vi.fn(),
       cases: vi.fn(),
+      lastCase: vi.fn(),
       caseDetail: vi.fn(),
       startCase: vi.fn(),
       tables: vi.fn(),
@@ -30,6 +32,9 @@ vi.mock('./api', async (importOriginal) => {
       chat: vi.fn(),
       sendChat: vi.fn(),
       explainError: vi.fn(),
+      notes: vi.fn(),
+      createNote: vi.fn(),
+      deleteNote: vi.fn(),
     },
   };
 });
@@ -90,6 +95,8 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  localStorage.clear();
+  mocked.lastCase.mockResolvedValue(undefined);
   mocked.caseDetail.mockResolvedValue(detail);
   mocked.tables.mockResolvedValue([
     { name: 'access_logs', rowCount: 120 },
@@ -102,6 +109,7 @@ beforeEach(() => {
   });
   mocked.hints.mockResolvedValue(noHints);
   mocked.chat.mockResolvedValue({ messages: [], dailyLimit: 50, remainingToday: 50, available: true });
+  mocked.notes.mockResolvedValue([]);
 });
 
 describe('Anmeldung', () => {
@@ -194,6 +202,51 @@ describe('Fallübersicht', () => {
   it('leitet die alte Editor-Adresse auf die Fallübersicht um', async () => {
     renderAt('/editor');
     expect(await screen.findByRole('heading', { name: 'Fälle' })).toBeInTheDocument();
+  });
+});
+
+describe('Weiterspielen (SCRUM-35)', () => {
+  const inProgress: CaseSummary = {
+    id: 'case-001',
+    number: '001',
+    title: 'Der verschwundene Laptop',
+    difficulty: 1,
+    focus: ['SELECT'],
+    status: 'IN_PROGRESS',
+  };
+
+  beforeEach(() => {
+    mocked.me.mockResolvedValue(user);
+    mocked.cases.mockResolvedValue([inProgress]);
+  });
+
+  it('öffnet von der Startseite den zuletzt bearbeiteten Fall direkt im Editor mit dem letzten SQL', async () => {
+    mocked.lastCase.mockResolvedValue(inProgress);
+    localStorage.setItem(draftKey(1, 'case-001'), 'SELECT * FROM access_logs;');
+    renderAt('/');
+
+    const link = await screen.findByRole('link', { name: /Weiterspielen/ });
+    expect(link).toHaveTextContent('#001 Der verschwundene Laptop');
+    await userEvent.click(link);
+
+    expect(await screen.findByLabelText('SQL-Editor')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ermittlung starten|Zurück zur Ermittlung/ })).not.toBeInTheDocument();
+    expect(within(screen.getByLabelText('SQL-Editor')).getByRole('textbox')).toHaveTextContent(
+      'SELECT * FROM access_logs;',
+    );
+  });
+
+  it('bietet ohne Fall in Arbeit kein Weiterspielen an', async () => {
+    renderAt('/');
+    expect(await screen.findByRole('link', { name: 'Zu den Fällen' })).toBeInTheDocument();
+    await waitFor(() => expect(mocked.lastCase).toHaveBeenCalled());
+    expect(screen.queryByRole('link', { name: /Weiterspielen/ })).not.toBeInTheDocument();
+  });
+
+  it('zeigt den Knopf auch über der Fallübersicht', async () => {
+    mocked.lastCase.mockResolvedValue(inProgress);
+    renderAt('/faelle');
+    expect(await screen.findByRole('link', { name: /Weiterspielen/ })).toHaveAttribute('href', '/faelle/case-001');
   });
 });
 
@@ -659,6 +712,44 @@ describe('SQL-Editor', () => {
   });
 });
 
+describe('Autosave (SCRUM-36)', () => {
+  const editorText = () => within(screen.getByLabelText('SQL-Editor')).getByRole('textbox');
+
+  beforeEach(() => {
+    mocked.me.mockResolvedValue(user);
+  });
+
+  it('speichert den Editor-Text ohne Knopf und stellt ihn nach dem Neuladen wieder her', async () => {
+    const first = renderAt('/faelle/case-001');
+    const editor = within(await screen.findByLabelText('SQL-Editor')).getByRole('textbox');
+    await userEvent.click(editor);
+    await userEvent.keyboard('{Control>}{End}{/Control} -- Spur NB-042');
+
+    await waitFor(() => expect(localStorage.getItem(draftKey(1, 'case-001'))).toContain('Spur NB-042'), {
+      timeout: 2000,
+    });
+    first.unmount();
+
+    renderAt('/faelle/case-001');
+    await screen.findByLabelText('SQL-Editor');
+    expect(editorText()).toHaveTextContent('SELECT * FROM persons; -- Spur NB-042');
+  });
+
+  it('trennt den Text nach Spieler und Fall, ohne gespeicherten Text kommt die Beispielabfrage', async () => {
+    localStorage.setItem(draftKey(1, 'case-001'), 'SELECT name FROM devices;');
+    localStorage.setItem(draftKey(2, 'case-001'), 'SELECT * FROM fremder_spieler;');
+    const first = renderAt('/faelle/case-001');
+    await screen.findByLabelText('SQL-Editor');
+    expect(editorText()).toHaveTextContent('SELECT name FROM devices;');
+    first.unmount();
+
+    mocked.caseDetail.mockResolvedValue({ ...detail, id: 'case-002', number: '002' });
+    renderAt('/faelle/case-002');
+    await screen.findByLabelText('SQL-Editor');
+    expect(editorText()).toHaveTextContent('SELECT * FROM persons;');
+  });
+});
+
 describe('Hinweisstufen', () => {
   beforeEach(() => {
     mocked.me.mockResolvedValue(user);
@@ -920,5 +1011,138 @@ describe('KI-Detektiv finden', () => {
     const code = await within(chat).findByText('schedule_changes');
     expect(code.tagName).toBe('CODE');
     expect(chat).not.toHaveTextContent('`');
+  });
+});
+
+describe('Notizbuch (SCRUM-53)', () => {
+  const older = { id: 1, text: 'Max war Freitag im Labor.', createdAt: '2026-12-18T09:00:00' };
+  const newer = { id: 2, text: 'NB-042 gehört Frau Berger.', createdAt: '2026-12-18T09:30:00' };
+
+  beforeEach(() => {
+    mocked.me.mockResolvedValue(user);
+  });
+
+  it('zeigt die Notizen neueste zuerst und legt eine neue oben an', async () => {
+    mocked.notes.mockResolvedValue([newer, older]);
+    mocked.createNote.mockResolvedValue({ id: 3, text: 'Kamera 2 prüfen', createdAt: '2026-12-18T10:00:00' });
+    renderAt('/faelle/case-001');
+
+    const notebook = await screen.findByRole('region', { name: 'Notizbuch' });
+    await within(notebook).findByText(newer.text);
+    expect(within(notebook).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      expect.stringContaining(newer.text),
+      expect.stringContaining(older.text),
+    ]);
+
+    await userEvent.type(within(notebook).getByLabelText('Neue Notiz'), 'Kamera 2 prüfen');
+    await userEvent.click(within(notebook).getByRole('button', { name: 'Notiz speichern' }));
+
+    expect(mocked.createNote).toHaveBeenCalledWith('case-001', { text: 'Kamera 2 prüfen' });
+    await waitFor(() => expect(within(notebook).getAllByRole('listitem')[0]).toHaveTextContent('Kamera 2 prüfen'));
+    expect(within(notebook).getByLabelText('Neue Notiz')).toHaveValue('');
+  });
+
+  it('löscht eine Notiz erst nach Rückfrage', async () => {
+    mocked.notes.mockResolvedValue([newer, older]);
+    mocked.deleteNote.mockResolvedValue(undefined);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    renderAt('/faelle/case-001');
+
+    const notebook = await screen.findByRole('region', { name: 'Notizbuch' });
+    const button = await within(notebook).findByRole('button', { name: `Notiz löschen: ${older.text}` });
+    await userEvent.click(button);
+    expect(mocked.deleteNote).not.toHaveBeenCalled();
+    expect(within(notebook).getByText(older.text)).toBeInTheDocument();
+
+    await userEvent.click(button);
+    expect(mocked.deleteNote).toHaveBeenCalledWith('case-001', 1);
+    await waitFor(() => expect(within(notebook).queryByText(older.text)).not.toBeInTheDocument());
+    expect(within(notebook).getByText(newer.text)).toBeInTheDocument();
+    confirm.mockRestore();
+  });
+
+  it('zeigt die Meldung des Backends, wenn eine Notiz abgewiesen wird', async () => {
+    mocked.createNote.mockRejectedValue(new ApiError('Die Notiz ist zu lang (höchstens 2.000 Zeichen).', 'VALIDATION', 400));
+    renderAt('/faelle/case-001');
+
+    const notebook = await screen.findByRole('region', { name: 'Notizbuch' });
+    await within(notebook).findByText('Noch keine Notizen.');
+    await userEvent.type(within(notebook).getByLabelText('Neue Notiz'), 'zu lang');
+    await userEvent.click(within(notebook).getByRole('button', { name: 'Notiz speichern' }));
+
+    expect(await within(notebook).findByText('Die Notiz ist zu lang (höchstens 2.000 Zeichen).')).toBeInTheDocument();
+    expect(within(notebook).getByLabelText('Neue Notiz')).toHaveValue('zu lang');
+  });
+});
+
+describe('Ergebnis als Notiz (SCRUM-54)', () => {
+  const result: QueryResult = {
+    columns: ['first_name', 'last_name'],
+    rows: [['Anna', 'Berger']],
+    rowCount: 1,
+    truncated: false,
+    durationMs: 3,
+  };
+
+  beforeEach(() => {
+    mocked.me.mockResolvedValue(user);
+  });
+
+  it('speichert Abfrage und Ergebnis mit Text im Notizbuch', async () => {
+    mocked.runQuery.mockResolvedValue(result);
+    mocked.createNote.mockResolvedValue({ id: 5, text: 'Besitzerin', createdAt: '2026-12-18T10:00:00' });
+    renderAt('/faelle/case-001');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ausführen' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Als Notiz speichern' }));
+    await userEvent.type(screen.getByLabelText('Notiz zum Ergebnis (optional)'), 'Besitzerin');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    expect(mocked.createNote).toHaveBeenCalledWith('case-001', {
+      text: 'Besitzerin',
+      linkedQuery: 'SELECT * FROM persons;',
+      linkedResult: { columns: ['first_name', 'last_name'], rows: [['Anna', 'Berger']], truncated: false },
+    });
+    expect(await screen.findByText('Im Notizbuch gespeichert.')).toBeInTheDocument();
+    await waitFor(() => expect(mocked.notes).toHaveBeenCalledTimes(2));
+  });
+
+  it('nimmt höchstens 20 Zeilen mit und markiert das Ergebnis als gekürzt', async () => {
+    const rows = Array.from({ length: 25 }, (_, i) => [i]);
+    mocked.runQuery.mockResolvedValue({ columns: ['id'], rows, rowCount: 25, truncated: false, durationMs: 2 });
+    mocked.createNote.mockResolvedValue({ id: 6, text: '', createdAt: '2026-12-18T10:00:00' });
+    renderAt('/faelle/case-001');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ausführen' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Als Notiz speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    const input = mocked.createNote.mock.calls[0][1];
+    expect(input.linkedResult?.rows).toHaveLength(20);
+    expect(input.linkedResult?.truncated).toBe(true);
+  });
+
+  it('zeigt Abfrage und Tabelle im Notizbuch, „Abfrage übernehmen“ setzt sie in den Editor', async () => {
+    mocked.notes.mockResolvedValue([
+      {
+        id: 7,
+        text: 'Login am Montag',
+        linkedQuery: 'SELECT * FROM access_logs WHERE device = 7;',
+        linkedResult: { columns: ['user_id', 'note'], rows: [[3, null]], truncated: true },
+        createdAt: '2026-12-18T10:00:00',
+      },
+    ]);
+    renderAt('/faelle/case-001');
+
+    const notebook = await screen.findByRole('region', { name: 'Notizbuch' });
+    expect(await within(notebook).findByText('SELECT * FROM access_logs WHERE device = 7;')).toBeInTheDocument();
+    expect(within(notebook).getByRole('columnheader', { name: 'user_id' })).toBeInTheDocument();
+    expect(within(notebook).getByText('NULL')).toBeInTheDocument();
+    expect(within(notebook).getByText(/gekürzt/)).toBeInTheDocument();
+
+    await userEvent.click(within(notebook).getByRole('button', { name: 'Abfrage übernehmen' }));
+    expect(within(screen.getByLabelText('SQL-Editor')).getByRole('textbox')).toHaveTextContent(
+      'SELECT * FROM access_logs WHERE device = 7;',
+    );
   });
 });

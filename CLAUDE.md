@@ -69,8 +69,10 @@ Endpunkte:
 | GET | `/api/me/summary` | XP, Level und gelöste Fälle des Spielers (Regeln in `game/XpRules`) |
 | GET | `/api/cases` | Fallübersicht |
 | GET | `/api/cases/{id}` · POST `/api/cases/{id}/start` | Fall mit Fortschritt des Spielers, Fall beginnen |
+| GET | `/api/cases/last` | zuletzt bearbeiteter Fall in Arbeit zum Weiterspielen, sonst 204 |
 | GET | `/api/cases/{id}/tables[/{name}]` | Tabellen des Falls, Aufbau einer Tabelle (aus dem Speicher, nicht aus der DB) |
 | GET/POST | `/api/cases/{id}/evidence[/{eid}]` | Evidence Board, Beweis sichern |
+| GET/POST/DELETE | `/api/cases/{id}/notes[/{noteId}]` | Notizbuch des Spielers, optional mit Abfrage und Ergebnis (max. 20 Zeilen); max. 2.000 Zeichen, fremde Notiz → 404, KI sieht es nicht |
 | GET/POST | `/api/cases/{id}/conclusion` | Finale ansehen, Schlussfolgerung vorlegen (Prüfung nur im Backend) |
 | GET/POST | `/api/cases/{id}/hints` | Hinweise zur offenen Mission, nächste Stufe anfordern (Stufen aus `case.json`) |
 | POST | `/api/cases/{id}/hints/solution` | Komplettlösung nach allen Stufen und 3 Fehlversuchen, Body `{"confirmed": true}` |

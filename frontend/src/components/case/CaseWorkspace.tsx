@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, api, type CaseDetail, type MissionOutcome, type QueryResult } from '../../api';
 import { useAuth } from '../../auth';
+import { DEFAULT_SQL, DRAFT_DELAY_MS, loadDraft, saveDraft } from '../../draft';
 import ResultTable from '../ResultTable';
 import SqlEditor from '../SqlEditor';
 import ChatPanel, { openChat } from './ChatPanel';
@@ -13,6 +14,8 @@ import HintPanel from './HintPanel';
 import InvestigationPanel from './InvestigationPanel';
 import MissionBanner from './MissionBanner';
 import MissionFeedback from './MissionFeedback';
+import NotebookPanel from './NotebookPanel';
+import SaveResultNote from './SaveResultNote';
 import SchemaView from './SchemaView';
 import TableExplorer from './TableExplorer';
 
@@ -38,8 +41,34 @@ interface Props {
  * eingebunden wird.
  */
 export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Props) {
-  const { sessionExpired } = useAuth();
-  const [sql, setSql] = useState('SELECT * FROM persons;');
+  const { user, sessionExpired } = useAuth();
+  const userId = user?.id;
+  const [sql, setSql] = useState(() => loadDraft(userId, detail.id) ?? DEFAULT_SQL);
+
+  // Autosave (SCRUM-36): kurz nach der letzten Eingabe speichern, ohne Knopf.
+  // Beim Verlassen des Falls wird ein noch ausstehender Stand sofort gespeichert.
+  const latestSql = useRef(sql);
+  const dirty = useRef(false);
+  useEffect(() => {
+    if (latestSql.current === sql) {
+      return;
+    }
+    latestSql.current = sql;
+    dirty.current = true;
+    const timer = window.setTimeout(() => {
+      saveDraft(userId, detail.id, sql);
+      dirty.current = false;
+    }, DRAFT_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [sql, userId, detail.id]);
+  useEffect(
+    () => () => {
+      if (dirty.current) {
+        saveDraft(userId, detail.id, latestSql.current);
+      }
+    },
+    [userId, detail.id],
+  );
   const [result, setResult] = useState<QueryResult | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [running, setRunning] = useState(false);
@@ -53,6 +82,11 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
   /** zählt hoch, wenn der Error Coach etwas in den Chatverlauf geschrieben hat */
   const [chatVersion, setChatVersion] = useState(0);
   const bumpChat = useCallback(() => setChatVersion((v) => v + 1), []);
+  /** die Abfrage, die das angezeigte Ergebnis geliefert hat (für „Als Notiz speichern“) */
+  const [resultSql, setResultSql] = useState('');
+  /** zählt hoch, wenn ein Ergebnis als Notiz gespeichert wurde - das Notizbuch lädt dann neu */
+  const [notebookVersion, setNotebookVersion] = useState(0);
+  const bumpNotebook = useCallback(() => setNotebookVersion((v) => v + 1), []);
 
   // Fallabschluss (SCRUM-60): Beweise werden auf dem Evidence Board angekreuzt
   const [concluding, setConcluding] = useState(false);
@@ -73,6 +107,7 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
     try {
       const r = await api.runQuery(detail.id, sql);
       setResult(r);
+      setResultSql(sql);
       setOutcome(r.mission ?? null);
       if (r.mission?.solved) {
         onProgress();
@@ -181,11 +216,21 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
           )}
 
           {result && !error && <ResultTable result={result} />}
+          {result && !error && (
+            <SaveResultNote
+              key={queryCount}
+              caseId={detail.id}
+              sql={resultSql}
+              result={result}
+              onSaved={bumpNotebook}
+            />
+          )}
         </section>
 
         <aside className="workspace-side">
           <InvestigationPanel goal={detail.goal} missions={detail.missions} />
           <ChatPanel caseId={detail.id} refreshKey={chatVersion} />
+          <NotebookPanel caseId={detail.id} version={notebookVersion} onUseQuery={setSql} />
           <EvidenceBoard
             caseId={detail.id}
             version={boardVersion}

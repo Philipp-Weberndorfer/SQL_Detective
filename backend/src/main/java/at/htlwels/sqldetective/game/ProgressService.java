@@ -69,6 +69,11 @@ public class ProgressService {
         return progress.findCases(userId);
     }
 
+    /** Fall-IDs in Arbeit, zuletzt benutzter zuerst (SCRUM-35). */
+    public List<String> casesInProgressByActivity(long userId) {
+        return progress.findCasesInProgressByActivity(userId);
+    }
+
     /** Erstes Oeffnen eines Falls: AVAILABLE -> IN_PROGRESS mit der ersten Mission. */
     public CaseState start(long userId, LoadedCase c) {
         List<Mission> missions = c.definition().missions();
