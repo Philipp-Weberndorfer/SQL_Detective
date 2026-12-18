@@ -38,6 +38,18 @@ class McpProtocolTest extends McpTestBase {
     }
 
     @Test
+    @DisplayName("SCRUM-97: GET /health antwortet ohne Schluessel nur mit UP, alles andere bleibt geschuetzt")
+    void healthWithoutSecret() throws Exception {
+        mvc.perform(get("/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(post("/health")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/health/../mcp")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/mcp")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     @DisplayName("initialize handelt die Protokollversion aus und meldet nur Tools")
     void initialize() throws Exception {
         mvc.perform(rpc("initialize", initParams("2025-06-18")))

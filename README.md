@@ -69,6 +69,45 @@ docker compose down -v && docker compose up
 Umgebung `.env.classroom`): nur das Frontend ist im Netz erreichbar, die Datenbanken nicht, und der KI-Detektiv
 ist aus. Anleitung für Lehrkräfte: [`docs/klassenraum.md`](docs/klassenraum.md).
 
+## Betrieb und Fehlersuche
+
+`docker compose up` startet alle fünf Dienste in der richtigen Reihenfolge: zuerst die beiden Datenbanken, dann
+Backend und MCP-Server, das Frontend erst, wenn das Backend gesund ist. Ob alles läuft:
+
+```bash
+docker compose ps                     # Spalte STATUS: "healthy" bei Datenbanken, Backend und MCP-Server
+curl http://localhost:8080/api/health # {"status":"UP","appDatabase":"UP","gameDatabase":"UP","mcpServer":"UP","ai":"CONFIGURED"}
+```
+
+`status` ist `UP`, sobald beide Datenbanken erreichbar sind. `mcpServer` und `ai` betreffen nur den Chat – ohne
+KI-Schlüssel steht dort `NOT_CONFIGURED`, das Spiel läuft trotzdem.
+
+**Logs ansehen.** Nach dem Start schreibt das Backend eine Zeile `SQL Detective bereit | Faelle: … |
+Anwendungsdatenbank: … | Spieldatenbank: … | MCP-Server: … | KI-Detektiv: …` – damit sieht man auf einen Blick, was
+fehlt.
+
+```bash
+docker compose logs -f backend        # Backend live mitlesen (Strg+C beendet nur das Mitlesen)
+docker compose logs -f mcp-server     # MCP-Server
+docker compose logs --tail 100 app-db # letzte 100 Zeilen einer Datenbank
+```
+
+Standard ist das Log-Level `INFO`. Für die Fehlersuche in `.env` `LOG_LEVEL=DEBUG` setzen und
+`docker compose up -d backend mcp-server` ausführen. Passwörter, API-Schlüssel, Sitzungs-IDs und Ergebniszeilen
+stehen in keinem Log – ein Test (`LogSecretsTest`) prüft das.
+
+**Häufige Fehler**
+
+| Was man sieht | Ursache | Lösung |
+|---|---|---|
+| `Bind for 0.0.0.0:5432 failed: port is already allocated` | Ein lokales PostgreSQL oder ein anderes Projekt belegt den Port | Den anderen Dienst stoppen oder den Port in `docker-compose.yml` ändern |
+| Backend bleibt `unhealthy`, im Log `Connection refused` oder `password authentication failed` | Datenbank-Volume stammt von einer älteren `.env` mit anderen Passwörtern | `docker compose down -v && docker compose up` (löscht Konten und Spielstände) |
+| Backend startet nicht, Log nennt einen Fall und `CaseFormatException` | Fehler in einer Datei unter `cases/` | Meldung lesen, Datei korrigieren, `docker compose restart backend` |
+| Frontend zeigt „Der Server ist nicht erreichbar“ | Backend startet noch oder ist abgestürzt | `docker compose ps` und `docker compose logs -f backend` |
+| Chat meldet „nicht erreichbar“, `/api/health` zeigt `"ai":"NOT_CONFIGURED"` | Kein `GEMINI_API_KEY` in `.env` | Schlüssel eintragen, `docker compose up -d backend` |
+| `/api/health` zeigt `"mcpServer":"DOWN"` | MCP-Server läuft nicht oder `MCP_SHARED_SECRET` stimmt nicht überein | `docker compose logs mcp-server`, Schlüssel in `.env` prüfen |
+| Änderung an `db/app/*.sql` oder `db/game/*.sql` wirkt nicht | Init-Skripte laufen nur bei leerem Volume | Für die Anwendungsdatenbank eine Flyway-Migration anlegen, sonst `down -v` |
+
 ## Tests
 
 ```bash
@@ -91,11 +130,18 @@ docker run --rm -v "$PWD:/src" -w /src -v /var/run/docker.sock:/var/run/docker.s
 
 ## API
 
-Vollständig und ausprobierbar unter http://localhost:8080/swagger-ui.html.
+Vollständig und ausprobierbar unter http://localhost:8080/swagger-ui.html, maschinenlesbar unter
+http://localhost:8080/v3/api-docs. Dort steht jeder Endpunkt mit Beschreibung, Parametern, Beispiel-Body und allen
+Fehlercodes, gruppiert nach Anmeldung, Fälle, Abfragen, Hinweise, Beweise, Chat, Profil, Notizen und System.
+
+**Aus Swagger heraus aufrufen:** erst `POST /api/auth/register` und `POST /api/auth/login` ausführen – danach
+funktionieren alle anderen Aufrufe, Swagger schickt Sitzungs-Cookie und CSRF-Header selbst mit. Die Bereiche und
+die gemeinsamen Fehlercodes stehen zentral in `backend/.../config/OpenApiConfig.java`; `ApiDocsTest` schlägt an,
+wenn ein Endpunkt dort fehlt.
 
 | Methode | Pfad | Anmeldung | Zweck |
 |---|---|---|---|
-| GET | `/api/health` | nein | Status und Erreichbarkeit beider Datenbanken |
+| GET | `/api/health` | nein | Status beider Datenbanken, dazu MCP-Server und ob ein KI-Schlüssel eingerichtet ist (503, wenn eine Datenbank fehlt) |
 | POST | `/api/auth/register` | nein | Konto anlegen, Body `{"username", "email", "password"}` |
 | POST | `/api/auth/login` | nein | Anmelden, erzeugt eine Sitzung (Cookie) |
 | POST | `/api/auth/logout` | ja | Sitzung beenden |
@@ -116,12 +162,16 @@ Vollständig und ausprobierbar unter http://localhost:8080/swagger-ui.html.
 | GET | `/api/cases/{id}/chat` | ja | Chatverlauf mit dem KI-Detektiv, Tageslimit und ob er erreichbar ist |
 | POST | `/api/cases/{id}/chat` | ja | Nachricht an den KI-Detektiv, Body `{"message"}` (429 `LIMIT`, 503 `KI_UNAVAILABLE`) |
 | POST | `/api/cases/{id}/chat/explain-error` | ja | AI SQL Error Coach: erklärt die letzte fehlgeschlagene Abfrage, ohne die Korrektur zu verraten |
+| GET | `/api/me/summary` | ja | XP, Level und gelöste Fälle des Spielers (Sprint 4) |
+| GET | `/api/cases/last` | ja | zuletzt bearbeiteter Fall in Arbeit zum Weiterspielen, sonst 204 (Sprint 4) |
+| GET/POST/DELETE | `/api/cases/{id}/notes[/{noteId}]` | ja | Notizbuch: eigene Notizen, optional mit Abfrage und Ergebnis (Sprint 4) |
 
 Der MCP-Server hat keine öffentliche API. Er ist nur im Compose-Netz für das Backend erreichbar, seine Tools
 stehen in [`docs/architektur/mcp-tools.md`](docs/architektur/mcp-tools.md).
 
-Fehler kommen immer als `{"message": "...", "type": "..."}` zurück. `type` ist z. B. `VALIDATION`
-(abgewiesen), `SQL` (PostgreSQL-Fehler), `TIMEOUT`, `UNAUTHORIZED`, `NOT_FOUND`, `RULE` (Spielregel) oder `CONFLICT`.
+Fehler kommen immer als `{"message": "...", "type": "..."}` zurück. `type` ist einer von `VALIDATION`,
+`SQL`, `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `TIMEOUT`, `CONFLICT`, `RULE`, `LIMIT`, `INTERNAL`
+und `KI_UNAVAILABLE` – die Bedeutung jedes Werts mit HTTP-Status steht oben in der Swagger-Doku.
 
 Schreibende Aufrufe brauchen das CSRF-Token: Das Backend setzt das Cookie `XSRF-TOKEN`, der Wert muss im
 Header `X-XSRF-TOKEN` mitgeschickt werden. Das Frontend erledigt das automatisch.

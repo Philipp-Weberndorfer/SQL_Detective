@@ -35,6 +35,12 @@ public class SharedSecretFilter extends OncePerRequestFilter {
         }
     }
 
+    /** Nur das Lebenszeichen fuer den Docker-Healthcheck ist ohne Schluessel erreichbar (SCRUM-97). */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return "GET".equals(request.getMethod()) && HealthController.PATH.equals(request.getRequestURI());
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {

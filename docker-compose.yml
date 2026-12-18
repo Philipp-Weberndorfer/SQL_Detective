@@ -83,19 +83,31 @@ services:
       CHAT_DAILY_LIMIT: ${CHAT_DAILY_LIMIT:-50}
       QUERY_TIMEOUT_MS: ${QUERY_TIMEOUT_MS}
       QUERY_MAX_ROWS: ${QUERY_MAX_ROWS}
+      # INFO im Betrieb, DEBUG fuer die Fehlersuche (SCRUM-97)
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
       # Faelle sind Daten: neuer Fall-Ordner + Neustart des Backends, kein neuer Build
       - ./cases:/app/cases:ro
     ports:
       - "${BACKEND_PORT}:8080"
+    # Gesund, sobald beide Datenbanken erreichbar sind (/api/health). Der erste
+    # Start dauert laenger: Flyway-Migrationen und das Laden aller Faelle.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/health > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 90s
 
   # Frontend: React-App, ausgeliefert von nginx. nginx leitet /api an das
   # Backend weiter, damit Seite und API denselben Ursprung haben (Cookies).
   frontend:
     build: ./frontend
     container_name: sqld-frontend
+    # erst starten, wenn das Backend gesund ist - sonst liefert nginx anfangs 502
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
       - "${FRONTEND_PORT:-5173}:80"
 
@@ -119,10 +131,18 @@ services:
       GAME_DB_READONLY_PASSWORD: ${GAME_DB_READONLY_PASSWORD}
       CASES_DIR: /app/cases
       MCP_SHARED_SECRET: ${MCP_SHARED_SECRET:-dev-mcp-secret}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
       - ./cases:/app/cases:ro
     expose:
       - "8090"
+    # GET /health ist der einzige Pfad ohne Schluessel und meldet nur "UP"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8090/health > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
 
 volumes:
   app-db-data:
