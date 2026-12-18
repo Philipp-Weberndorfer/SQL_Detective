@@ -17,6 +17,7 @@ vi.mock('./api', async (importOriginal) => {
       logout: vi.fn(),
       runQuery: vi.fn(),
       cases: vi.fn(),
+      lastCase: vi.fn(),
       caseDetail: vi.fn(),
       startCase: vi.fn(),
       tables: vi.fn(),
@@ -92,6 +93,7 @@ function renderAt(path: string) {
 beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
+  mocked.lastCase.mockResolvedValue(undefined);
   mocked.caseDetail.mockResolvedValue(detail);
   mocked.tables.mockResolvedValue([
     { name: 'access_logs', rowCount: 120 },
@@ -196,6 +198,51 @@ describe('Fallübersicht', () => {
   it('leitet die alte Editor-Adresse auf die Fallübersicht um', async () => {
     renderAt('/editor');
     expect(await screen.findByRole('heading', { name: 'Fälle' })).toBeInTheDocument();
+  });
+});
+
+describe('Weiterspielen (SCRUM-35)', () => {
+  const inProgress: CaseSummary = {
+    id: 'case-001',
+    number: '001',
+    title: 'Der verschwundene Laptop',
+    difficulty: 1,
+    focus: ['SELECT'],
+    status: 'IN_PROGRESS',
+  };
+
+  beforeEach(() => {
+    mocked.me.mockResolvedValue(user);
+    mocked.cases.mockResolvedValue([inProgress]);
+  });
+
+  it('öffnet von der Startseite den zuletzt bearbeiteten Fall direkt im Editor mit dem letzten SQL', async () => {
+    mocked.lastCase.mockResolvedValue(inProgress);
+    localStorage.setItem(draftKey(1, 'case-001'), 'SELECT * FROM access_logs;');
+    renderAt('/');
+
+    const link = await screen.findByRole('link', { name: /Weiterspielen/ });
+    expect(link).toHaveTextContent('#001 Der verschwundene Laptop');
+    await userEvent.click(link);
+
+    expect(await screen.findByLabelText('SQL-Editor')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ermittlung starten|Zurück zur Ermittlung/ })).not.toBeInTheDocument();
+    expect(within(screen.getByLabelText('SQL-Editor')).getByRole('textbox')).toHaveTextContent(
+      'SELECT * FROM access_logs;',
+    );
+  });
+
+  it('bietet ohne Fall in Arbeit kein Weiterspielen an', async () => {
+    renderAt('/');
+    expect(await screen.findByRole('link', { name: 'Zu den Fällen' })).toBeInTheDocument();
+    await waitFor(() => expect(mocked.lastCase).toHaveBeenCalled());
+    expect(screen.queryByRole('link', { name: /Weiterspielen/ })).not.toBeInTheDocument();
+  });
+
+  it('zeigt den Knopf auch über der Fallübersicht', async () => {
+    mocked.lastCase.mockResolvedValue(inProgress);
+    renderAt('/faelle');
+    expect(await screen.findByRole('link', { name: /Weiterspielen/ })).toHaveAttribute('href', '/faelle/case-001');
   });
 });
 

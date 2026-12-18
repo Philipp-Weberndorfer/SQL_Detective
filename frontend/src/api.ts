@@ -225,6 +225,8 @@ export const api = {
   logout: () => request<void>('POST', '/api/auth/logout'),
   runQuery: (caseId: string, sql: string) => request<QueryResult>('POST', '/api/queries', { caseId, sql }),
   cases: () => request<CaseSummary[]>('GET', '/api/cases'),
+  /** zuletzt bearbeiteter Fall in Arbeit, undefined wenn keiner (204) - SCRUM-35 */
+  lastCase: () => request<CaseSummary | undefined>('GET', '/api/cases/last'),
   caseDetail: (caseId: string) => request<CaseDetail>('GET', `/api/cases/${caseId}`),
   startCase: (caseId: string) => request<CaseDetail>('POST', `/api/cases/${caseId}/start`),
   tables: (caseId: string) => request<TableSummary[]>('GET', `/api/cases/${caseId}/tables`),

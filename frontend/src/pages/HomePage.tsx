@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../auth';
+import ContinueLink, { useLastCase } from '../components/case/ContinueLink';
 
 export default function HomePage() {
   const { user } = useAuth();
@@ -13,9 +14,7 @@ export default function HomePage() {
       </p>
       <div className="actions">
         {user ? (
-          <Link to="/faelle" className="button">
-            Zu den Fällen
-          </Link>
+          <PlayerActions />
         ) : (
           <>
             <Link to="/login" className="button">
@@ -28,5 +27,18 @@ export default function HomePage() {
         )}
       </div>
     </section>
+  );
+}
+
+/** Angemeldet: zuerst „Weiterspielen“, wenn ein Fall in Arbeit ist (SCRUM-35). */
+function PlayerActions() {
+  const lastCase = useLastCase();
+  return (
+    <>
+      {lastCase && <ContinueLink lastCase={lastCase} />}
+      <Link to="/faelle" className={lastCase ? 'button secondary' : 'button'}>
+        Zu den Fällen
+      </Link>
+    </>
   );
 }

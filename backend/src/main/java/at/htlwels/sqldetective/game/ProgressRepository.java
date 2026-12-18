@@ -53,6 +53,21 @@ public class ProgressRepository {
                 MISSION_MAPPER, userId, caseId);
     }
 
+    /**
+     * Faelle in Arbeit, zuletzt benutzter zuerst (SCRUM-35). Aktivitaet ist die
+     * letzte Abfrage im Fall oder die letzte Aenderung am Fortschritt.
+     */
+    public List<String> findCasesInProgressByActivity(long userId) {
+        return jdbc.queryForList("""
+                SELECT cp.case_id
+                FROM case_progress cp
+                LEFT JOIN (SELECT case_id, MAX(executed_at) AS last_query
+                           FROM query_log WHERE user_id = ? GROUP BY case_id) q ON q.case_id = cp.case_id
+                WHERE cp.user_id = ? AND cp.status = 'IN_PROGRESS'
+                ORDER BY GREATEST(cp.updated_at, cp.started_at, q.last_query) DESC, cp.case_id
+                """, String.class, userId, userId);
+    }
+
     /** Erstes Oeffnen: IN_PROGRESS mit der ersten Mission. Ein zweiter Aufruf aendert nichts. */
     public void startCase(long userId, String caseId, String firstMission) {
         jdbc.update("""
