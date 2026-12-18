@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { ApiError, api, type CaseDetail, type CaseSummary, type HintState, type QueryResult } from './api';
 import App from './App';
 import { AuthProvider } from './auth';
+import { draftKey } from './draft';
 
 vi.mock('./api', async (importOriginal) => {
   const original = await importOriginal<typeof import('./api')>();
@@ -90,6 +91,7 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  localStorage.clear();
   mocked.caseDetail.mockResolvedValue(detail);
   mocked.tables.mockResolvedValue([
     { name: 'access_logs', rowCount: 120 },
@@ -632,6 +634,44 @@ describe('SQL-Editor', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Ausführen' }));
     expect(await screen.findByRole('heading', { name: 'Anmelden' })).toBeInTheDocument();
+  });
+});
+
+describe('Autosave (SCRUM-36)', () => {
+  const editorText = () => within(screen.getByLabelText('SQL-Editor')).getByRole('textbox');
+
+  beforeEach(() => {
+    mocked.me.mockResolvedValue(user);
+  });
+
+  it('speichert den Editor-Text ohne Knopf und stellt ihn nach dem Neuladen wieder her', async () => {
+    const first = renderAt('/faelle/case-001');
+    const editor = within(await screen.findByLabelText('SQL-Editor')).getByRole('textbox');
+    await userEvent.click(editor);
+    await userEvent.keyboard('{Control>}{End}{/Control} -- Spur NB-042');
+
+    await waitFor(() => expect(localStorage.getItem(draftKey(1, 'case-001'))).toContain('Spur NB-042'), {
+      timeout: 2000,
+    });
+    first.unmount();
+
+    renderAt('/faelle/case-001');
+    await screen.findByLabelText('SQL-Editor');
+    expect(editorText()).toHaveTextContent('SELECT * FROM persons; -- Spur NB-042');
+  });
+
+  it('trennt den Text nach Spieler und Fall, ohne gespeicherten Text kommt die Beispielabfrage', async () => {
+    localStorage.setItem(draftKey(1, 'case-001'), 'SELECT name FROM devices;');
+    localStorage.setItem(draftKey(2, 'case-001'), 'SELECT * FROM fremder_spieler;');
+    const first = renderAt('/faelle/case-001');
+    await screen.findByLabelText('SQL-Editor');
+    expect(editorText()).toHaveTextContent('SELECT name FROM devices;');
+    first.unmount();
+
+    mocked.caseDetail.mockResolvedValue({ ...detail, id: 'case-002', number: '002' });
+    renderAt('/faelle/case-002');
+    await screen.findByLabelText('SQL-Editor');
+    expect(editorText()).toHaveTextContent('SELECT * FROM persons;');
   });
 });
 

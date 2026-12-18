@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError, api, type CaseDetail, type MissionOutcome, type QueryResult } from '../../api';
 import { useAuth } from '../../auth';
+import { DEFAULT_SQL, DRAFT_DELAY_MS, loadDraft, saveDraft } from '../../draft';
 import ResultTable from '../ResultTable';
 import SqlEditor from '../SqlEditor';
 import ChatPanel, { openChat } from './ChatPanel';
@@ -38,8 +39,34 @@ interface Props {
  * eingebunden wird.
  */
 export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Props) {
-  const { sessionExpired } = useAuth();
-  const [sql, setSql] = useState('SELECT * FROM persons;');
+  const { user, sessionExpired } = useAuth();
+  const userId = user?.id;
+  const [sql, setSql] = useState(() => loadDraft(userId, detail.id) ?? DEFAULT_SQL);
+
+  // Autosave (SCRUM-36): kurz nach der letzten Eingabe speichern, ohne Knopf.
+  // Beim Verlassen des Falls wird ein noch ausstehender Stand sofort gespeichert.
+  const latestSql = useRef(sql);
+  const dirty = useRef(false);
+  useEffect(() => {
+    if (latestSql.current === sql) {
+      return;
+    }
+    latestSql.current = sql;
+    dirty.current = true;
+    const timer = window.setTimeout(() => {
+      saveDraft(userId, detail.id, sql);
+      dirty.current = false;
+    }, DRAFT_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [sql, userId, detail.id]);
+  useEffect(
+    () => () => {
+      if (dirty.current) {
+        saveDraft(userId, detail.id, latestSql.current);
+      }
+    },
+    [userId, detail.id],
+  );
   const [result, setResult] = useState<QueryResult | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [running, setRunning] = useState(false);
