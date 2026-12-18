@@ -34,7 +34,7 @@ public class StartupReport {
 
     public String summary() {
         String mcp = system.mcpServer();
-        return "SQL Detective bereit | Fälle: %d %s | Anwendungsdatenbank: %s | Spieldatenbank: %s | MCP-Server: %s%s | KI-Detektiv: %s"
+        return "SQL Detective bereit | Faelle: %d %s | Anwendungsdatenbank: %s | Spieldatenbank: %s | MCP-Server: %s%s | KI-Detektiv: %s"
                 .formatted(
                         cases.all().size(),
                         cases.all().stream().map(LoadedCase::id).sorted().toList(),

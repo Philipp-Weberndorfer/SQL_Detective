@@ -82,7 +82,7 @@ curl http://localhost:8080/api/health # {"status":"UP","appDatabase":"UP","gameD
 `status` ist `UP`, sobald beide Datenbanken erreichbar sind. `mcpServer` und `ai` betreffen nur den Chat – ohne
 KI-Schlüssel steht dort `NOT_CONFIGURED`, das Spiel läuft trotzdem.
 
-**Logs ansehen.** Nach dem Start schreibt das Backend eine Zeile `SQL Detective bereit | Fälle: … |
+**Logs ansehen.** Nach dem Start schreibt das Backend eine Zeile `SQL Detective bereit | Faelle: … |
 Anwendungsdatenbank: … | Spieldatenbank: … | MCP-Server: … | KI-Detektiv: …` – damit sieht man auf einen Blick, was
 fehlt.
 
