@@ -9,9 +9,13 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -123,6 +127,63 @@ class NotesApiTest extends ApiTestBase {
         mvc.perform(post("/api/auth/logout").with(csrf()).session(first)).andExpect(status().isNoContent());
 
         list(TestUsers.login(mvc, name), "case-001").andExpect(jsonPath("$[0].text").value("Merken!"));
+    }
+
+    @Test
+    @DisplayName("SCRUM-54: Notiz mit Abfrage und Ergebnis anlegen und unveraendert wieder lesen")
+    void noteWithResult() throws Exception {
+        MockHttpSession session = TestUsers.loggedIn(mvc);
+        create(session, "case-001", """
+                {"text": "Besitzerin von NB-042",
+                 "linkedQuery": "SELECT first_name, last_name FROM persons WHERE id = 7",
+                 "linkedResult": {"columns": ["first_name", "last_name", "age"],
+                                  "rows": [["Anna", null, 41]], "truncated": false}}
+                """)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.linkedQuery").value("SELECT first_name, last_name FROM persons WHERE id = 7"));
+
+        list(session, "case-001")
+                .andExpect(jsonPath("$[0].text").value("Besitzerin von NB-042"))
+                .andExpect(jsonPath("$[0].linkedResult.columns", contains("first_name", "last_name", "age")))
+                .andExpect(jsonPath("$[0].linkedResult.rows[0][0]").value("Anna"))
+                .andExpect(jsonPath("$[0].linkedResult.rows[0][1]").value(nullValue()))
+                .andExpect(jsonPath("$[0].linkedResult.rows[0][2]").value(41))
+                .andExpect(jsonPath("$[0].linkedResult.truncated").value(false));
+
+        list(TestUsers.loggedIn(mvc), "case-001").andExpect(jsonPath("$", empty()));
+    }
+
+    @Test
+    @DisplayName("SCRUM-54: Vom Ergebnis bleiben hoechstens 20 Zeilen, dann ist es als gekuerzt markiert")
+    void resultIsCutTo20Rows() throws Exception {
+        MockHttpSession session = TestUsers.loggedIn(mvc);
+        String rows = IntStream.range(0, 25).mapToObj(i -> "[" + i + "]").collect(Collectors.joining(","));
+        create(session, "case-001", """
+                {"linkedQuery": "SELECT id FROM persons",
+                 "linkedResult": {"columns": ["id"], "rows": [%s], "truncated": false}}
+                """.formatted(rows))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.text").value(""))
+                .andExpect(jsonPath("$.linkedResult.rows", hasSize(20)))
+                .andExpect(jsonPath("$.linkedResult.rows[19][0]").value(19))
+                .andExpect(jsonPath("$.linkedResult.truncated").value(true));
+    }
+
+    @Test
+    @DisplayName("SCRUM-54: Ein Ergebnis ohne Abfrage oder mit falscher Zeilenbreite wird abgewiesen")
+    void invalidResults() throws Exception {
+        MockHttpSession session = TestUsers.loggedIn(mvc);
+        create(session, "case-001", """
+                {"text": "x", "linkedResult": {"columns": ["id"], "rows": [[1]], "truncated": false}}
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("VALIDATION"));
+        create(session, "case-001", """
+                {"linkedQuery": "SELECT 1", "linkedResult": {"columns": ["a", "b"], "rows": [[1]], "truncated": false}}
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("VALIDATION"));
+        list(session, "case-001").andExpect(jsonPath("$", empty()));
     }
 
     @Test

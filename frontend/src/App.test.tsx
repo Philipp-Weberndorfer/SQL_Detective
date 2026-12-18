@@ -1039,3 +1039,75 @@ describe('Notizbuch (SCRUM-53)', () => {
     expect(within(notebook).getByLabelText('Neue Notiz')).toHaveValue('zu lang');
   });
 });
+
+describe('Ergebnis als Notiz (SCRUM-54)', () => {
+  const result: QueryResult = {
+    columns: ['first_name', 'last_name'],
+    rows: [['Anna', 'Berger']],
+    rowCount: 1,
+    truncated: false,
+    durationMs: 3,
+  };
+
+  beforeEach(() => {
+    mocked.me.mockResolvedValue(user);
+  });
+
+  it('speichert Abfrage und Ergebnis mit Text im Notizbuch', async () => {
+    mocked.runQuery.mockResolvedValue(result);
+    mocked.createNote.mockResolvedValue({ id: 5, text: 'Besitzerin', createdAt: '2026-12-18T10:00:00' });
+    renderAt('/faelle/case-001');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ausführen' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Als Notiz speichern' }));
+    await userEvent.type(screen.getByLabelText('Notiz zum Ergebnis (optional)'), 'Besitzerin');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    expect(mocked.createNote).toHaveBeenCalledWith('case-001', {
+      text: 'Besitzerin',
+      linkedQuery: 'SELECT * FROM persons;',
+      linkedResult: { columns: ['first_name', 'last_name'], rows: [['Anna', 'Berger']], truncated: false },
+    });
+    expect(await screen.findByText('Im Notizbuch gespeichert.')).toBeInTheDocument();
+    await waitFor(() => expect(mocked.notes).toHaveBeenCalledTimes(2));
+  });
+
+  it('nimmt höchstens 20 Zeilen mit und markiert das Ergebnis als gekürzt', async () => {
+    const rows = Array.from({ length: 25 }, (_, i) => [i]);
+    mocked.runQuery.mockResolvedValue({ columns: ['id'], rows, rowCount: 25, truncated: false, durationMs: 2 });
+    mocked.createNote.mockResolvedValue({ id: 6, text: '', createdAt: '2026-12-18T10:00:00' });
+    renderAt('/faelle/case-001');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ausführen' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Als Notiz speichern' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    const input = mocked.createNote.mock.calls[0][1];
+    expect(input.linkedResult?.rows).toHaveLength(20);
+    expect(input.linkedResult?.truncated).toBe(true);
+  });
+
+  it('zeigt Abfrage und Tabelle im Notizbuch, „Abfrage übernehmen“ setzt sie in den Editor', async () => {
+    mocked.notes.mockResolvedValue([
+      {
+        id: 7,
+        text: 'Login am Montag',
+        linkedQuery: 'SELECT * FROM access_logs WHERE device = 7;',
+        linkedResult: { columns: ['user_id', 'note'], rows: [[3, null]], truncated: true },
+        createdAt: '2026-12-18T10:00:00',
+      },
+    ]);
+    renderAt('/faelle/case-001');
+
+    const notebook = await screen.findByRole('region', { name: 'Notizbuch' });
+    expect(await within(notebook).findByText('SELECT * FROM access_logs WHERE device = 7;')).toBeInTheDocument();
+    expect(within(notebook).getByRole('columnheader', { name: 'user_id' })).toBeInTheDocument();
+    expect(within(notebook).getByText('NULL')).toBeInTheDocument();
+    expect(within(notebook).getByText(/gekürzt/)).toBeInTheDocument();
+
+    await userEvent.click(within(notebook).getByRole('button', { name: 'Abfrage übernehmen' }));
+    expect(within(screen.getByLabelText('SQL-Editor')).getByRole('textbox')).toHaveTextContent(
+      'SELECT * FROM access_logs WHERE device = 7;',
+    );
+  });
+});

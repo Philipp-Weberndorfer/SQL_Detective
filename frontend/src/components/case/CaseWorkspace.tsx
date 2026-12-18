@@ -15,6 +15,7 @@ import InvestigationPanel from './InvestigationPanel';
 import MissionBanner from './MissionBanner';
 import MissionFeedback from './MissionFeedback';
 import NotebookPanel from './NotebookPanel';
+import SaveResultNote from './SaveResultNote';
 import SchemaView from './SchemaView';
 import TableExplorer from './TableExplorer';
 
@@ -81,6 +82,11 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
   /** zählt hoch, wenn der Error Coach etwas in den Chatverlauf geschrieben hat */
   const [chatVersion, setChatVersion] = useState(0);
   const bumpChat = useCallback(() => setChatVersion((v) => v + 1), []);
+  /** die Abfrage, die das angezeigte Ergebnis geliefert hat (für „Als Notiz speichern“) */
+  const [resultSql, setResultSql] = useState('');
+  /** zählt hoch, wenn ein Ergebnis als Notiz gespeichert wurde - das Notizbuch lädt dann neu */
+  const [notebookVersion, setNotebookVersion] = useState(0);
+  const bumpNotebook = useCallback(() => setNotebookVersion((v) => v + 1), []);
 
   // Fallabschluss (SCRUM-60): Beweise werden auf dem Evidence Board angekreuzt
   const [concluding, setConcluding] = useState(false);
@@ -101,6 +107,7 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
     try {
       const r = await api.runQuery(detail.id, sql);
       setResult(r);
+      setResultSql(sql);
       setOutcome(r.mission ?? null);
       if (r.mission?.solved) {
         onProgress();
@@ -209,12 +216,21 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
           )}
 
           {result && !error && <ResultTable result={result} />}
+          {result && !error && (
+            <SaveResultNote
+              key={queryCount}
+              caseId={detail.id}
+              sql={resultSql}
+              result={result}
+              onSaved={bumpNotebook}
+            />
+          )}
         </section>
 
         <aside className="workspace-side">
           <InvestigationPanel goal={detail.goal} missions={detail.missions} />
           <ChatPanel caseId={detail.id} refreshKey={chatVersion} />
-          <NotebookPanel caseId={detail.id} />
+          <NotebookPanel caseId={detail.id} version={notebookVersion} onUseQuery={setSql} />
           <EvidenceBoard
             caseId={detail.id}
             version={boardVersion}

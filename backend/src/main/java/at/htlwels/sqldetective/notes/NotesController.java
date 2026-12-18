@@ -6,7 +6,6 @@ import at.htlwels.sqldetective.notes.NotesRepository.StoredNote;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -20,10 +19,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Detective Notebook (SCRUM-53, F36, F37): eigene Notizen je Fall.
+ * Detective Notebook (SCRUM-53, SCRUM-54, F36-F38): eigene Notizen je Fall,
+ * auf Wunsch mit Abfrage und Momentaufnahme des Ergebnisses.
  *
  * Notizen haengen nicht am Spielfortschritt - sie bleiben auch nach einem
  * Zuruecksetzen des Falls erhalten.
@@ -33,18 +34,35 @@ import java.util.List;
 public class NotesController {
 
     public static final int MAX_LENGTH = 2000;
+    public static final int MAX_QUERY_LENGTH = 10_000;
+    /** So viele Ergebniszeilen bleiben in der Momentaufnahme, der Rest gilt als gekuerzt. */
+    public static final int MAX_ROWS = 20;
+    public static final int MAX_COLUMNS = 50;
+    /** Laengere Zellen werden abgeschnitten, damit eine Notiz klein bleibt. */
+    public static final int MAX_CELL_LENGTH = 500;
 
-    public record NoteView(long id, String text, LocalDateTime createdAt) {
+    /** Momentaufnahme eines Ergebnisses: Spalten und hoechstens 20 Zeilen (SCRUM-54). */
+    public record LinkedResult(List<String> columns, List<List<Object>> rows, boolean truncated) {
+    }
+
+    public record NoteView(long id, String text, String linkedQuery, LinkedResult linkedResult,
+                           LocalDateTime createdAt) {
 
         static NoteView of(StoredNote n) {
-            return new NoteView(n.id(), n.text(), n.createdAt());
+            return new NoteView(n.id(), n.text(), n.linkedQuery(), n.linkedResult(), n.createdAt());
         }
     }
 
+    /**
+     * Eine Notiz braucht Text oder eine Abfrage. Ein Ergebnis gibt es nur mit
+     * der zugehoerigen Abfrage.
+     */
     public record NoteRequest(
-            @NotBlank(message = "Die Notiz ist leer.")
             @Size(max = MAX_LENGTH, message = "Die Notiz ist zu lang (höchstens 2.000 Zeichen).")
-            String text
+            String text,
+            @Size(max = MAX_QUERY_LENGTH, message = "Die Abfrage ist zu lang für eine Notiz.")
+            String linkedQuery,
+            LinkedResult linkedResult
     ) {
     }
 
@@ -67,12 +85,24 @@ public class NotesController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Notiz anlegen (höchstens 2.000 Zeichen)")
-    @ApiResponse(responseCode = "400", description = "Leere oder zu lange Notiz (VALIDATION)")
+    @Operation(summary = "Notiz anlegen, optional mit Abfrage und Ergebnis",
+            description = "Text höchstens 2.000 Zeichen. Vom Ergebnis werden Spalten und höchstens 20 Zeilen "
+                    + "gespeichert, mehr Zeilen setzen truncated. Die Momentaufnahme ändert sich danach nicht mehr.")
+    @ApiResponse(responseCode = "400", description = "Leere oder zu große Notiz (VALIDATION)")
     public NoteView create(@PathVariable String caseId, @Valid @RequestBody NoteRequest request,
                            Authentication auth) {
         cases.get(caseId);
-        return NoteView.of(notes.insert(userId(auth), caseId, request.text().strip()));
+        String text = request.text() == null ? "" : request.text().strip();
+        String query = request.linkedQuery() == null || request.linkedQuery().isBlank()
+                ? null : request.linkedQuery().strip();
+        if (text.isEmpty() && query == null) {
+            throw new InvalidNoteException("Die Notiz ist leer.");
+        }
+        if (request.linkedResult() != null && query == null) {
+            throw new InvalidNoteException("Ein Ergebnis lässt sich nur zusammen mit seiner Abfrage speichern.");
+        }
+        LinkedResult snapshot = request.linkedResult() == null ? null : snapshot(request.linkedResult());
+        return NoteView.of(notes.insert(userId(auth), caseId, text, query, snapshot));
     }
 
     @DeleteMapping("/{noteId}")
@@ -84,6 +114,35 @@ public class NotesController {
         if (!notes.delete(userId(auth), caseId, noteId)) {
             throw new NoteNotFoundException(noteId);
         }
+    }
+
+    /** Hoechstens 20 Zeilen, nur einfache Werte, lange Zellen gekuerzt. */
+    static LinkedResult snapshot(LinkedResult result) {
+        List<String> columns = result.columns() == null ? List.of() : result.columns();
+        if (columns.isEmpty() || columns.size() > MAX_COLUMNS) {
+            throw new InvalidNoteException("Das Ergebnis braucht 1 bis " + MAX_COLUMNS + " Spalten.");
+        }
+        List<List<Object>> rows = result.rows() == null ? List.of() : result.rows();
+        List<List<Object>> kept = new ArrayList<>();
+        for (List<Object> row : rows.subList(0, Math.min(rows.size(), MAX_ROWS))) {
+            if (row == null || row.size() != columns.size()) {
+                throw new InvalidNoteException("Jede Ergebniszeile braucht so viele Werte wie Spalten.");
+            }
+            kept.add(row.stream().map(NotesController::cell).toList());
+        }
+        return new LinkedResult(columns.stream().map(c -> shorten(String.valueOf(c))).toList(),
+                kept, result.truncated() || rows.size() > MAX_ROWS);
+    }
+
+    private static Object cell(Object value) {
+        if (value == null || value instanceof Number || value instanceof Boolean) {
+            return value;
+        }
+        return shorten(value.toString());
+    }
+
+    private static String shorten(String value) {
+        return value.length() <= MAX_CELL_LENGTH ? value : value.substring(0, MAX_CELL_LENGTH) + "…";
     }
 
     private long userId(Authentication auth) {

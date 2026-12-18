@@ -162,16 +162,27 @@ export interface ErrorExplanation {
   errorCategory: string | null;
 }
 
-/** Eine eigene Notiz im Detective Notebook (SCRUM-53). */
+/** Momentaufnahme eines Ergebnisses in einer Notiz: Spalten und höchstens 20 Zeilen (SCRUM-54). */
+export interface LinkedResult {
+  columns: string[];
+  rows: unknown[][];
+  truncated: boolean;
+}
+
+/** Eine eigene Notiz im Detective Notebook (SCRUM-53), optional mit Abfrage und Ergebnis (SCRUM-54). */
 export interface Note {
   id: number;
   text: string;
+  linkedQuery?: string | null;
+  linkedResult?: LinkedResult | null;
   createdAt: string;
 }
 
-/** Neue Notiz. */
+/** Neue Notiz - Text, Abfrage oder beides. */
 export interface NoteInput {
   text: string;
+  linkedQuery?: string;
+  linkedResult?: LinkedResult;
 }
 
 /** Fehler mit der lesbaren Meldung aus dem Backend (ApiError). */

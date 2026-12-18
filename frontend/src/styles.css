@@ -804,6 +804,55 @@ button.small {
   font-size: 0.9rem;
 }
 
+/* SCRUM-54: Notiz mit Abfrage und kleiner Ergebnistabelle */
+.note-linked {
+  margin: 0 0 0.3rem;
+}
+
+.note-query {
+  margin: 0 0 0.3rem;
+  padding: 0.35rem 0.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note-result table {
+  font-size: 0.78rem;
+}
+
+.note-result p {
+  margin: 0.2rem 0;
+  font-size: 0.78rem;
+}
+
+.save-note {
+  margin: 0.5rem 0 0;
+}
+
+.save-note-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 480px;
+  font-size: 0.9rem;
+}
+
+.save-note-form input {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.save-note-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 /* ------------------------------------------------- AI SQL Error Coach */
 
 .coach-actions {

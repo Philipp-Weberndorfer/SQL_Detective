@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ApiError, api, type Note } from '../../api';
+import { ApiError, api, type LinkedResult, type Note } from '../../api';
 
 /** Höchstlänge einer Notiz, wie im Backend (NotesController.MAX_LENGTH). */
 export const NOTE_MAX_LENGTH = 2000;
@@ -8,6 +8,38 @@ interface Props {
   caseId: string;
   /** zählt hoch, wenn anderswo eine Notiz angelegt wurde - die Liste lädt dann neu */
   version?: number;
+  /** „Abfrage übernehmen“: setzt den SQL-Text einer Notiz in den Editor (SCRUM-54) */
+  onUseQuery?: (sql: string) => void;
+}
+
+/** Die gespeicherte Momentaufnahme als kleine Tabelle - sie ändert sich nicht mehr. */
+function NoteResult({ result }: { result: LinkedResult }) {
+  return (
+    <div className="note-result">
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              {result.columns.map((col, i) => (
+                <th key={i}>{col}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {result.rows.map((row, r) => (
+              <tr key={r}>
+                {row.map((cell, c) => (
+                  <td key={c}>{cell === null ? <span className="null">NULL</span> : String(cell)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {result.rows.length === 0 && <p className="muted">Keine Zeilen.</p>}
+      {result.truncated && <p className="muted">gekürzt – nur die ersten {result.rows.length} Zeilen</p>}
+    </div>
+  );
 }
 
 function formatTime(iso: string): string {
@@ -22,7 +54,7 @@ function formatTime(iso: string): string {
  * zuerst. Die Notizen liegen im Backend - sie bleiben nach Neuladen und
  * erneutem Login erhalten. Der KI-Detektiv sieht sie nicht.
  */
-export default function NotebookPanel({ caseId, version = 0 }: Props) {
+export default function NotebookPanel({ caseId, version = 0, onUseQuery }: Props) {
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -103,10 +135,26 @@ export default function NotebookPanel({ caseId, version = 0 }: Props) {
         <ul className="note-list">
           {notes.map((n) => (
             <li key={n.id} className="note">
-              <p className="note-text">{n.text}</p>
+              {n.text && <p className="note-text">{n.text}</p>}
+              {n.linkedQuery && (
+                <div className="note-linked">
+                  <pre className="note-query">{n.linkedQuery}</pre>
+                  {n.linkedResult && <NoteResult result={n.linkedResult} />}
+                  {onUseQuery && (
+                    <button type="button" className="link-button" onClick={() => onUseQuery(n.linkedQuery!)}>
+                      Abfrage übernehmen
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="note-meta">
                 <span className="muted">{formatTime(n.createdAt)}</span>
-                <button type="button" className="link-button" onClick={() => remove(n)} aria-label={`Notiz löschen: ${n.text}`}>
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => remove(n)}
+                  aria-label={`Notiz löschen: ${n.text || n.linkedQuery}`}
+                >
                   Löschen
                 </button>
               </div>
