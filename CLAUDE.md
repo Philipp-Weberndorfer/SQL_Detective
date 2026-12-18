@@ -92,6 +92,11 @@ Anmeldung über Sitzung + CSRF-Cookie (AE-08). Alles außer den offenen Endpunkt
 `/swagger-ui.html` verlangt eine Anmeldung. Fehler laufen zentral über `api/ApiExceptionHandler`
 und haben immer die Form `{"message", "type"}`.
 
+API-Doku unter `/swagger-ui.html` (SCRUM-92): Bereiche (Tags), gemeinsame Fehlercodes, Fehlerformat und
+Beispiel-Bodies stehen zentral in `config/OpenApiConfig` – der Bereich ergibt sich aus dem Pfad. Neue Endpunkte
+brauchen nur `@Operation(summary = ...)`; `ApiDocsTest` prüft, dass jeder Controller-Pfad dokumentiert ist und in
+einem Bereich liegt. Passt ein neuer Pfad in keinen Bereich, `OpenApiConfig.areaOf` ergänzen.
+
 ## Architekturregeln
 
 Diese drei Punkte sind nicht verhandelbar – sie sind der Kern des Projekts:

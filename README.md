@@ -130,7 +130,14 @@ docker run --rm -v "$PWD:/src" -w /src -v /var/run/docker.sock:/var/run/docker.s
 
 ## API
 
-Vollständig und ausprobierbar unter http://localhost:8080/swagger-ui.html.
+Vollständig und ausprobierbar unter http://localhost:8080/swagger-ui.html, maschinenlesbar unter
+http://localhost:8080/v3/api-docs. Dort steht jeder Endpunkt mit Beschreibung, Parametern, Beispiel-Body und allen
+Fehlercodes, gruppiert nach Anmeldung, Fälle, Abfragen, Hinweise, Beweise, Chat, Profil, Notizen und System.
+
+**Aus Swagger heraus aufrufen:** erst `POST /api/auth/register` und `POST /api/auth/login` ausführen – danach
+funktionieren alle anderen Aufrufe, Swagger schickt Sitzungs-Cookie und CSRF-Header selbst mit. Die Bereiche und
+die gemeinsamen Fehlercodes stehen zentral in `backend/.../config/OpenApiConfig.java`; `ApiDocsTest` schlägt an,
+wenn ein Endpunkt dort fehlt.
 
 | Methode | Pfad | Anmeldung | Zweck |
 |---|---|---|---|
@@ -155,12 +162,16 @@ Vollständig und ausprobierbar unter http://localhost:8080/swagger-ui.html.
 | GET | `/api/cases/{id}/chat` | ja | Chatverlauf mit dem KI-Detektiv, Tageslimit und ob er erreichbar ist |
 | POST | `/api/cases/{id}/chat` | ja | Nachricht an den KI-Detektiv, Body `{"message"}` (429 `LIMIT`, 503 `KI_UNAVAILABLE`) |
 | POST | `/api/cases/{id}/chat/explain-error` | ja | AI SQL Error Coach: erklärt die letzte fehlgeschlagene Abfrage, ohne die Korrektur zu verraten |
+| GET | `/api/me/summary` | ja | XP, Level und gelöste Fälle des Spielers (Sprint 4) |
+| GET | `/api/cases/last` | ja | zuletzt bearbeiteter Fall in Arbeit zum Weiterspielen, sonst 204 (Sprint 4) |
+| GET/POST/DELETE | `/api/cases/{id}/notes[/{noteId}]` | ja | Notizbuch: eigene Notizen, optional mit Abfrage und Ergebnis (Sprint 4) |
 
 Der MCP-Server hat keine öffentliche API. Er ist nur im Compose-Netz für das Backend erreichbar, seine Tools
 stehen in [`docs/architektur/mcp-tools.md`](docs/architektur/mcp-tools.md).
 
-Fehler kommen immer als `{"message": "...", "type": "..."}` zurück. `type` ist z. B. `VALIDATION`
-(abgewiesen), `SQL` (PostgreSQL-Fehler), `TIMEOUT`, `UNAUTHORIZED`, `NOT_FOUND`, `RULE` (Spielregel) oder `CONFLICT`.
+Fehler kommen immer als `{"message": "...", "type": "..."}` zurück. `type` ist einer von `VALIDATION`,
+`SQL`, `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `TIMEOUT`, `CONFLICT`, `RULE`, `LIMIT`, `INTERNAL`
+und `KI_UNAVAILABLE` – die Bedeutung jedes Werts mit HTTP-Status steht oben in der Swagger-Doku.
 
 Schreibende Aufrufe brauchen das CSRF-Token: Das Backend setzt das Cookie `XSRF-TOKEN`, der Wert muss im
 Header `X-XSRF-TOKEN` mitgeschickt werden. Das Frontend erledigt das automatisch.

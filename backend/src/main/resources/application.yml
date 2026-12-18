@@ -69,6 +69,11 @@ sqldetective:
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+    # Swagger UI liest das Cookie XSRF-TOKEN und schickt es als Header X-XSRF-TOKEN mit (SCRUM-92)
+    csrf:
+      enabled: true
+    # Bereiche in der Reihenfolge aus OpenApiConfig, Endpunkte darin nach Pfad
+    operations-sorter: alpha
 
 logging:
   level:
