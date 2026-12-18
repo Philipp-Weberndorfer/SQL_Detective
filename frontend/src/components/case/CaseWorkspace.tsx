@@ -14,6 +14,7 @@ import HintPanel from './HintPanel';
 import InvestigationPanel from './InvestigationPanel';
 import MissionBanner from './MissionBanner';
 import MissionFeedback from './MissionFeedback';
+import NotebookPanel from './NotebookPanel';
 import SchemaView from './SchemaView';
 import TableExplorer from './TableExplorer';
 
@@ -213,6 +214,7 @@ export default function CaseWorkspace({ detail, onShowBriefing, onProgress }: Pr
         <aside className="workspace-side">
           <InvestigationPanel goal={detail.goal} missions={detail.missions} />
           <ChatPanel caseId={detail.id} refreshKey={chatVersion} />
+          <NotebookPanel caseId={detail.id} />
           <EvidenceBoard
             caseId={detail.id}
             version={boardVersion}

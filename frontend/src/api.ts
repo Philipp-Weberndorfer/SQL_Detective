@@ -162,6 +162,18 @@ export interface ErrorExplanation {
   errorCategory: string | null;
 }
 
+/** Eine eigene Notiz im Detective Notebook (SCRUM-53). */
+export interface Note {
+  id: number;
+  text: string;
+  createdAt: string;
+}
+
+/** Neue Notiz. */
+export interface NoteInput {
+  text: string;
+}
+
 /** Fehler mit der lesbaren Meldung aus dem Backend (ApiError). */
 export class ApiError extends Error {
   constructor(
@@ -246,4 +258,7 @@ export const api = {
   sendChat: (caseId: string, message: string) =>
     request<ChatReply>('POST', `/api/cases/${caseId}/chat`, { message }),
   explainError: (caseId: string) => request<ErrorExplanation>('POST', `/api/cases/${caseId}/chat/explain-error`),
+  notes: (caseId: string) => request<Note[]>('GET', `/api/cases/${caseId}/notes`),
+  createNote: (caseId: string, note: NoteInput) => request<Note>('POST', `/api/cases/${caseId}/notes`, note),
+  deleteNote: (caseId: string, noteId: number) => request<void>('DELETE', `/api/cases/${caseId}/notes/${noteId}`),
 };

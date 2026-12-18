@@ -32,6 +32,9 @@ vi.mock('./api', async (importOriginal) => {
       chat: vi.fn(),
       sendChat: vi.fn(),
       explainError: vi.fn(),
+      notes: vi.fn(),
+      createNote: vi.fn(),
+      deleteNote: vi.fn(),
     },
   };
 });
@@ -106,6 +109,7 @@ beforeEach(() => {
   });
   mocked.hints.mockResolvedValue(noHints);
   mocked.chat.mockResolvedValue({ messages: [], dailyLimit: 50, remainingToday: 50, available: true });
+  mocked.notes.mockResolvedValue([]);
 });
 
 describe('Anmeldung', () => {
@@ -972,5 +976,66 @@ describe('KI-Detektiv finden', () => {
     const code = await within(chat).findByText('schedule_changes');
     expect(code.tagName).toBe('CODE');
     expect(chat).not.toHaveTextContent('`');
+  });
+});
+
+describe('Notizbuch (SCRUM-53)', () => {
+  const older = { id: 1, text: 'Max war Freitag im Labor.', createdAt: '2026-12-18T09:00:00' };
+  const newer = { id: 2, text: 'NB-042 gehört Frau Berger.', createdAt: '2026-12-18T09:30:00' };
+
+  beforeEach(() => {
+    mocked.me.mockResolvedValue(user);
+  });
+
+  it('zeigt die Notizen neueste zuerst und legt eine neue oben an', async () => {
+    mocked.notes.mockResolvedValue([newer, older]);
+    mocked.createNote.mockResolvedValue({ id: 3, text: 'Kamera 2 prüfen', createdAt: '2026-12-18T10:00:00' });
+    renderAt('/faelle/case-001');
+
+    const notebook = await screen.findByRole('region', { name: 'Notizbuch' });
+    await within(notebook).findByText(newer.text);
+    expect(within(notebook).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      expect.stringContaining(newer.text),
+      expect.stringContaining(older.text),
+    ]);
+
+    await userEvent.type(within(notebook).getByLabelText('Neue Notiz'), 'Kamera 2 prüfen');
+    await userEvent.click(within(notebook).getByRole('button', { name: 'Notiz speichern' }));
+
+    expect(mocked.createNote).toHaveBeenCalledWith('case-001', { text: 'Kamera 2 prüfen' });
+    await waitFor(() => expect(within(notebook).getAllByRole('listitem')[0]).toHaveTextContent('Kamera 2 prüfen'));
+    expect(within(notebook).getByLabelText('Neue Notiz')).toHaveValue('');
+  });
+
+  it('löscht eine Notiz erst nach Rückfrage', async () => {
+    mocked.notes.mockResolvedValue([newer, older]);
+    mocked.deleteNote.mockResolvedValue(undefined);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    renderAt('/faelle/case-001');
+
+    const notebook = await screen.findByRole('region', { name: 'Notizbuch' });
+    const button = await within(notebook).findByRole('button', { name: `Notiz löschen: ${older.text}` });
+    await userEvent.click(button);
+    expect(mocked.deleteNote).not.toHaveBeenCalled();
+    expect(within(notebook).getByText(older.text)).toBeInTheDocument();
+
+    await userEvent.click(button);
+    expect(mocked.deleteNote).toHaveBeenCalledWith('case-001', 1);
+    await waitFor(() => expect(within(notebook).queryByText(older.text)).not.toBeInTheDocument());
+    expect(within(notebook).getByText(newer.text)).toBeInTheDocument();
+    confirm.mockRestore();
+  });
+
+  it('zeigt die Meldung des Backends, wenn eine Notiz abgewiesen wird', async () => {
+    mocked.createNote.mockRejectedValue(new ApiError('Die Notiz ist zu lang (höchstens 2.000 Zeichen).', 'VALIDATION', 400));
+    renderAt('/faelle/case-001');
+
+    const notebook = await screen.findByRole('region', { name: 'Notizbuch' });
+    await within(notebook).findByText('Noch keine Notizen.');
+    await userEvent.type(within(notebook).getByLabelText('Neue Notiz'), 'zu lang');
+    await userEvent.click(within(notebook).getByRole('button', { name: 'Notiz speichern' }));
+
+    expect(await within(notebook).findByText('Die Notiz ist zu lang (höchstens 2.000 Zeichen).')).toBeInTheDocument();
+    expect(within(notebook).getByLabelText('Neue Notiz')).toHaveValue('zu lang');
   });
 });
