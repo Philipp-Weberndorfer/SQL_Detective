@@ -12,6 +12,11 @@ RUN mvn -B -ntp clean package -DskipTests
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 
+# curl fuer den Healthcheck in docker-compose.yml (SCRUM-97) - im Temurin-Image
+# normalerweise schon vorhanden, sonst wird es nachinstalliert
+RUN command -v curl > /dev/null \
+    || (apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*)
+
 COPY --from=build /build/target/*.jar app.jar
 
 # Nur im Compose-Netz erreichbar - in docker-compose.yml ist bewusst kein Port nach aussen freigegeben.

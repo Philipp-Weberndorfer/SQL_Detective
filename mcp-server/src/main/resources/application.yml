@@ -28,4 +28,5 @@ mcp:
 
 logging:
   level:
-    at.htlwels.sqldetective.mcp: DEBUG
+    # INFO im Betrieb, fuer die Fehlersuche LOG_LEVEL=DEBUG setzen (SCRUM-97)
+    at.htlwels.sqldetective.mcp: ${LOG_LEVEL:INFO}

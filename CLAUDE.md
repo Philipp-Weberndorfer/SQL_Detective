@@ -32,6 +32,7 @@ nach außen. Protokoll, Tools und Lösungsschutz: `docs/architektur/mcp-tools.md
 ```bash
 docker compose up                     # alles starten (Datenbanken, Backend, MCP-Server, Frontend auf :5173)
 docker compose restart backend        # Fälle aus cases/ neu laden (jeder Start lädt sie neu)
+docker compose logs -f backend        # Backend-Log mitlesen (mehr Details: LOG_LEVEL=DEBUG in .env)
 docker compose down -v                # Datenbanken zurücksetzen (Init-Skripte laufen neu, Konten weg)
 
 mvn test                              # Backend- und MCP-Tests inkl. Testcontainers - Docker muss laufen
@@ -62,7 +63,7 @@ Endpunkte:
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| GET | `/api/health` | Status und Erreichbarkeit beider Datenbanken (offen) |
+| GET | `/api/health` | Status beider Datenbanken, MCP-Server und KI-Schlüssel (offen, 503 ohne Datenbank) |
 | POST | `/api/auth/register`, `/api/auth/login` | Konto anlegen, anmelden (offen) |
 | POST | `/api/auth/logout` · GET `/api/auth/me` | abmelden, aktueller Benutzer |
 | POST | `/api/queries` | Spielerabfrage ausführen, Body `{"caseId": "case-001", "sql": "SELECT ..."}` |
