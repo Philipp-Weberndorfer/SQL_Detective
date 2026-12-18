@@ -165,10 +165,22 @@ einer Datenbank ohne zusätzliche Infrastruktur.
 **Konsequenz:** Zum Laden braucht das Backend den Eigentümer der Spieldatenbank (`GAME_DB_USER`). Diese
 Verbindung gibt es nur im `CaseLoader` während des Starts, sie ist absichtlich keine Bean. Spieler-SQL läuft
 weiter ausschließlich über `game_readonly`, der auf den Fall-Schemas nur `USAGE` und `SELECT` bekommt.
-Die Trennung zwischen den Fällen schützt vor Spoilern, sie ist keine Sicherheitsgrenze: Funktionen, die SQL
-aus einer Zeichenkette ausführen (z. B. `query_to_xml`), erreichen noch Tabellen anderer Fälle. Das gehört zu
-SCRUM-51 (Systemfunktionen einschränken). Lösungen liegen ohnehin nie in der Datenbank.
-**Datum:** 05.11.2026
+Die Trennung zwischen den Fällen schützt vor Spoilern, sie ist keine Sicherheitsgrenze. Lösungen liegen ohnehin
+nie in der Datenbank.
+**Nachtrag SCRUM-51 (17.12.2026):** Zwei Schichten verhindern, dass Spieler über das System an Tabellen anderer
+Fälle kommen:
+1. Der `SqlValidator` weist Systemkatalog und -funktionen ab: `pg_catalog`, `information_schema`, alle
+   `pg_*`-Sichten und -Funktionen außer `pg_sleep` und `pg_typeof`, Funktionen, die SQL aus Text ausführen
+   (`query_to_xml`, `table_to_xml` und Verwandte), sowie `dblink*` und `lo_*`. `set_config` und
+   `current_setting` bleiben erlaubt – sie lesen keine Tabellen, und nur ein Statement je Abfrage ist erlaubt.
+2. Der `CaseLoader` entzieht bei jedem Start `PUBLIC` das Ausführungsrecht für die `*_to_xml*`-Funktionen.
+   `game_readonly` kann sie damit auch ohne Validator nicht mehr aufrufen. Dafür braucht der Eigentümer der
+   Spieldatenbank Superuser-Rechte, im Docker Compose ist er das. Ohne diese Rechte bleibt es bei einer Warnung
+   im Log.
+
+Den Katalog selbst (`pg_catalog`) entziehen wir `game_readonly` nicht: Der MCP-Server liest darüber den
+Tabellenaufbau (`get_case_schema`). Spieler erreichen ihn nur über den Validator nicht.
+**Datum:** 05.11.2026, ergänzt 17.12.2026
 
 ---
 

@@ -10,16 +10,20 @@ import at.htlwels.sqldetective.game.CaseDtos.EvidenceView;
  *
  * @param nextMissionId die jetzt offene Mission, null wenn alle geloest sind
  * @param evidence      das Beweisstueck, das die geloeste Mission freischaltet (F39), sonst null
+ * @param xpEarned      XP fuer diese Abfrage - nur beim ersten Loesen einer Mission, sonst 0 (SCRUM-61)
+ * @param newLevel      das neue Level, wenn der Spieler damit aufgestiegen ist, sonst null (SCRUM-75)
  */
 public record MissionOutcome(
         String missionId,
         boolean solved,
         String nextMissionId,
         boolean allSolved,
-        EvidenceView evidence
+        EvidenceView evidence,
+        int xpEarned,
+        Integer newLevel
 ) {
 
     static MissionOutcome stillOpen(String missionId) {
-        return new MissionOutcome(missionId, false, null, false, null);
+        return new MissionOutcome(missionId, false, null, false, null, 0, null);
     }
 }

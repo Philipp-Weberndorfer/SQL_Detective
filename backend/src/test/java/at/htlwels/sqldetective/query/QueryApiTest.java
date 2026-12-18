@@ -258,4 +258,16 @@ class QueryApiTest extends ApiTestBase {
                 .andExpect(jsonPath("$.rowCount").value(500))
                 .andExpect(jsonPath("$.truncated").value(false));
     }
+
+    @Test
+    @DisplayName("SCRUM-51: Systemtabellen und query_to_xml werden mit verstaendlicher Meldung abgewiesen")
+    void systemAccessIsRejected() throws Exception {
+        query("SELECT table_name FROM information_schema.tables")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("VALIDATION"))
+                .andExpect(jsonPath("$.message").value(containsString("Systemtabellen")));
+        query("SELECT query_to_xml('SELECT * FROM case_900.suspects', true, false, '')")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.type").value("VALIDATION"));
+    }
 }

@@ -79,6 +79,22 @@ class ReadonlyUserTest {
                 TestDatabases.APP_DB.getJdbcUrl(), TestDatabases.READONLY_USER, TestDatabases.READONLY_PASSWORD));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "SELECT query_to_xml('SELECT * FROM case_900.suspects', true, false, '')",
+            "SELECT table_to_xml('case_900.suspects', true, false, '')",
+            "SELECT query_to_xml_and_xmlschema('SELECT 1', true, false, '')",
+            "SELECT schema_to_xml('case_900', true, false, '')",
+            "SELECT database_to_xml(true, false, '')"
+    })
+    @DisplayName("SCRUM-51: Funktionen, die SQL aus Text ausfuehren, scheitern auch ohne Validierung")
+    void sqlFromTextFunctionsAreRevoked(String sql) throws SQLException {
+        try (Connection c = readonlyInCase001(); Statement s = c.createStatement()) {
+            SQLException e = assertThrows(SQLException.class, () -> s.executeQuery(sql));
+            assertEquals("42501", e.getSQLState(), "erwartet: permission denied");
+        }
+    }
+
     private static void assertPersonsUnchanged() throws SQLException {
         try (Connection c = TestDatabases.connectGameAsOwner(); Statement s = c.createStatement();
              ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM case_001.persons WHERE last_name = 'x'")) {

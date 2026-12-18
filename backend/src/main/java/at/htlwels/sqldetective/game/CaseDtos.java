@@ -82,14 +82,21 @@ public final class CaseDtos {
     ) {
     }
 
-    /** Ergebnis der Beweisfuehrung; bei einem Fehlversuch ohne Hinweis auf die richtige Antwort. */
+    /**
+     * Ergebnis der Beweisfuehrung; bei einem Fehlversuch ohne Hinweis auf die richtige Antwort.
+     *
+     * @param xpEarned Bonus fuer die richtige Schlussfolgerung - nur beim ersten Loesen, sonst 0 (SCRUM-61)
+     * @param newLevel das neue Level, wenn der Bonus zu einem Aufstieg gefuehrt hat, sonst null (SCRUM-75)
+     */
     public record ConclusionResult(
             boolean solved,
             String message,
             int missionsSolved,
             int missionsTotal,
             long evidenceSecured,
-            int evidenceTotal
+            int evidenceTotal,
+            int xpEarned,
+            Integer newLevel
     ) {
     }
 
@@ -111,6 +118,9 @@ public final class CaseDtos {
      * @param failedAttempts   Fehlversuche bei dieser Mission
      * @param solutionAvailable true, wenn die Komplettloesung jetzt angefordert werden darf (F62)
      * @param revealedSolution die Komplettloesung - nur, wenn der Spieler sie schon angefordert hat
+     * @param xpNow            so viele XP bringt die Mission mit den bisherigen Hinweisen noch (SCRUM-62)
+     * @param xpAfterNext      so viele XP nach dem naechsten Hinweis, null wenn es keinen mehr gibt
+     * @param xpWithSolution   so viele XP nach der Komplettloesung
      */
     public record HintState(
             String missionId,
@@ -121,7 +131,10 @@ public final class CaseDtos {
             int failedAttempts,
             int requiredFailedAttempts,
             boolean solutionAvailable,
-            String revealedSolution
+            String revealedSolution,
+            int xpNow,
+            Integer xpAfterNext,
+            int xpWithSolution
     ) {
     }
 

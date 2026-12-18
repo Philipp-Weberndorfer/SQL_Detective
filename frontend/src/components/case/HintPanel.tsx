@@ -81,6 +81,9 @@ export default function HintPanel({ caseId, missionId, refreshKey }: Props) {
           {state.hints.length} von {state.totalLevels} erhalten
         </span>
       </div>
+      {state.xpNow !== undefined && !state.revealedSolution && (
+        <p className="hint-xp muted">Diese Mission bringt dir noch {state.xpNow} XP.</p>
+      )}
 
       {state.hints.length > 0 && (
         <ol className="hint-list">
@@ -96,6 +99,7 @@ export default function HintPanel({ caseId, missionId, refreshKey }: Props) {
       {!allReceived && (
         <button type="button" className="secondary small" onClick={requestHint} disabled={busy}>
           Hinweis anfordern: {levelName(state.nextLevel!)}
+          {state.xpAfterNext != null && ` – danach noch ${state.xpAfterNext} XP`}
         </button>
       )}
 
@@ -103,6 +107,7 @@ export default function HintPanel({ caseId, missionId, refreshKey }: Props) {
         state.solutionAvailable ? (
           <button type="button" className="secondary small" onClick={revealSolution} disabled={busy}>
             Lösung anzeigen
+            {state.xpWithSolution !== undefined && ` – danach noch ${state.xpWithSolution} XP`}
           </button>
         ) : (
           <p className="hint-note muted">

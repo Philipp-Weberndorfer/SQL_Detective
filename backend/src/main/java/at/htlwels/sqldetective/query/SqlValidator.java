@@ -47,6 +47,24 @@ public class SqlValidator {
     private static final Pattern CASE_SCHEMA_PREFIX = Pattern.compile("(?i)\"?\\b(case_\\d+)\\b\"?\\s*\\.");
 
     /**
+     * Systemkatalog und Systemfunktionen (SCRUM-51, F115): Katalog-Schemas und
+     * -Sichten (pg_catalog, information_schema, pg_tables ...) und Funktionen,
+     * die SQL aus einer Zeichenkette ausfuehren (query_to_xml, table_to_xml ...)
+     * oder Dateien und Fremdverbindungen oeffnen. Ueber sie liessen sich Tabellen
+     * anderer Faelle lesen - und damit Loesungen spaeterer Faelle.
+     *
+     * set_config und current_setting bleiben erlaubt: Sie lesen keine Tabellen,
+     * und QueryApiTest prueft mit ihnen, dass nichts in die naechste Abfrage
+     * durchsickert.
+     */
+    private static final Pattern SYSTEM_ACCESS = Pattern.compile(
+            "(?i)(?<![\\w$])\"?(information_schema|pg_[a-z0-9_]+|[a-z_]+_to_xml(?:schema|_and_xmlschema)?"
+                    + "|dblink\\w*|lo_import|lo_export|lo_get)\"?(?![\\w$])");
+
+    /** Harmlose Systemfunktionen, die erlaubt bleiben (pg_sleep fuer die Zeitlimit-Tests). */
+    private static final Set<String> ALLOWED_SYSTEM_FUNCTIONS = Set.of("pg_sleep", "pg_typeof");
+
+    /**
      * Wie {@link #validate(String)}, zusaetzlich nur Tabellen des eigenen Falls:
      * Ein Schema-Praefix eines anderen Falls wird abgewiesen (AE-10).
      */
@@ -97,6 +115,19 @@ public class SqlValidator {
                 throw new InvalidQueryException(
                         "Der Befehl " + word + " ist im Spielmodus nicht erlaubt. "
                                 + "Du kannst die Ermittlungsdatenbank nur lesen, nicht veraendern.");
+            }
+        }
+        rejectSystemAccess(sql);
+    }
+
+    /** Systemkatalog und Systemfunktionen sind tabu - auch in Anfuehrungszeichen (SCRUM-51). */
+    private void rejectSystemAccess(String sql) {
+        Matcher m = SYSTEM_ACCESS.matcher(neutralise(sql, true));
+        while (m.find()) {
+            String name = m.group(1).toLowerCase(Locale.ROOT);
+            if (!ALLOWED_SYSTEM_FUNCTIONS.contains(name)) {
+                throw new InvalidQueryException("Systemtabellen und -funktionen wie " + name
+                        + " sind im Spiel nicht erlaubt. Du kannst nur die Tabellen des Falls abfragen.");
             }
         }
     }

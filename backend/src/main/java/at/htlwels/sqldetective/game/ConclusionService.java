@@ -46,7 +46,7 @@ public class ConclusionService {
         Conclusion conclusion = c.definition().conclusion();
 
         if (state.status() == CaseStatus.SOLVED) {
-            return result(userId, c, true, "Diesen Fall hast du schon geloest.");
+            return result(userId, c, true, "Diesen Fall hast du schon geloest.", 0, null);
         }
         if (!conclusion.options().contains(answer)) {
             throw new RuleException("Bitte waehle eine der vorgegebenen Antworten.");
@@ -61,10 +61,17 @@ public class ConclusionService {
 
         boolean convincing = conclusion.correct().equals(answer) && presented.containsAll(conclusion.requiredEvidence());
         if (!convincing) {
-            return result(userId, c, false, NOT_CONVINCING);
+            return result(userId, c, false, NOT_CONVINCING, 0, null);
         }
-        progress.markSolved(userId, c.id());
-        return result(userId, c, true, "Fall geloest!");
+        // Bonus fuer die richtige Schlussfolgerung, einmalig (SCRUM-61)
+        int bonus = 0;
+        Integer newLevel = null;
+        if (progress.markSolved(userId, c.id())) {
+            bonus = XpRules.CONCLUSION_BONUS;
+            int total = progress.addXp(userId, c.id(), bonus);
+            newLevel = XpRules.levelUp(total - bonus, total);
+        }
+        return result(userId, c, true, "Fall geloest!", bonus, newLevel);
     }
 
     private CaseState requireAllMissionsSolved(long userId, LoadedCase c) {
@@ -75,12 +82,13 @@ public class ConclusionService {
         return state;
     }
 
-    private ConclusionResult result(long userId, LoadedCase c, boolean solved, String message) {
+    private ConclusionResult result(long userId, LoadedCase c, boolean solved, String message, int xpEarned,
+                                    Integer newLevel) {
         int missionsTotal = c.definition().missions().size();
         int missionsSolved = progressService.state(userId, c).solvedMissions().size();
         long secured = evidence.securedIds(userId, c.id()).size();
         return new ConclusionResult(solved, message, missionsSolved, missionsTotal, secured,
-                c.definition().evidence().size());
+                c.definition().evidence().size(), xpEarned, newLevel);
     }
 
     private static int maxEvidence(Conclusion conclusion) {

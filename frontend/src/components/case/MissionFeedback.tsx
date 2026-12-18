@@ -8,8 +8,10 @@ export default function MissionFeedback({ outcome }: { outcome: MissionOutcome }
   if (outcome.solved) {
     return (
       <div className="success-box" role="status" aria-label="Mission gelöst">
-        <strong>✓ Mission gelöst!</strong>{' '}
+        <strong>✓ Mission gelöst!</strong>
+        {!!outcome.xpEarned && <span className="xp-gain"> +{outcome.xpEarned} XP</span>}{' '}
         {outcome.allSolved ? 'Alle Missionen dieses Falls sind gelöst.' : 'Die nächste Mission ist freigeschaltet.'}
+        {outcome.newLevel != null && <span className="xp-gain"> Level {outcome.newLevel} erreicht!</span>}
       </div>
     );
   }

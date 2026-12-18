@@ -309,6 +309,30 @@ describe('Missionsprüfung', () => {
     await waitFor(() => expect(mocked.caseDetail).toHaveBeenCalledTimes(2));
   });
 
+  it('zeigt die XP für eine gelöste Mission (SCRUM-61)', async () => {
+    mocked.runQuery.mockResolvedValue({
+      ...base,
+      mission: { missionId: 'm1', solved: true, nextMissionId: 'm2', allSolved: false, xpEarned: 100 },
+    });
+    renderAt('/faelle/case-001');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ausführen' }));
+
+    expect(await screen.findByRole('status', { name: 'Mission gelöst' })).toHaveTextContent('+100 XP');
+  });
+
+  it('meldet einen Levelaufstieg (SCRUM-75)', async () => {
+    mocked.runQuery.mockResolvedValue({
+      ...base,
+      mission: { missionId: 'm1', solved: true, nextMissionId: 'm2', allSolved: false, xpEarned: 100, newLevel: 2 },
+    });
+    renderAt('/faelle/case-001');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ausführen' }));
+
+    expect(await screen.findByRole('status', { name: 'Mission gelöst' })).toHaveTextContent('Level 2 erreicht!');
+  });
+
   it('zeigt bei einem Fehlversuch keine Fehlermeldung, nur dass die Mission offen ist', async () => {
     mocked.runQuery.mockResolvedValue({
       ...base,
@@ -700,6 +724,17 @@ describe('Hinweisstufen', () => {
     expect(mocked.revealSolution).toHaveBeenCalledWith('case-001');
     expect(await within(panel).findByText('SELECT first_name FROM persons WHERE id = 7')).toBeInTheDocument();
     confirm.mockRestore();
+  });
+
+  it('zeigt, wie viele XP die Mission noch bringt und wie viele nach dem nächsten Hinweis (SCRUM-62)', async () => {
+    mocked.hints.mockResolvedValue({ ...noHints, xpNow: 100, xpAfterNext: 90, xpWithSolution: 20 });
+    renderAt('/faelle/case-001');
+
+    const panel = await screen.findByRole('region', { name: 'Hinweise' });
+    expect(await within(panel).findByText('Diese Mission bringt dir noch 100 XP.')).toBeInTheDocument();
+    expect(
+      within(panel).getByRole('button', { name: 'Hinweis anfordern: Denkanstoß – danach noch 90 XP' }),
+    ).toBeInTheDocument();
   });
 
   it('lädt den Stand nach jeder Abfrage neu, weil Fehlversuche zählen', async () => {
